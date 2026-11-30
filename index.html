@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeshCraft AI — 3D Bild-zu-STL & 3MF Space</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+    </style>
+</head>
+<body class="bg-[#0d0f14] text-zinc-100 font-sans min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Willkommens-Startseite (Landing Overlay) -->
+    <div id="welcome-screen" class="fixed inset-0 z-50 bg-[#0d0f14] flex flex-col items-center justify-center p-6 text-center transition-all duration-500">
+        <!-- Dezenter Hintergrund-Glow -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-amber-500/10 rounded-full blur-3xl"></div>
+        </div>
+
+        <div class="relative z-10 max-w-lg w-full flex flex-col items-center">
+            <!-- 3D-Cube-Logo -->
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 border border-orange-400/40 flex items-center justify-center shadow-xl shadow-orange-500/20 text-white mb-6">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                    <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+            </div>
+
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-zinc-900 text-zinc-400 border border-zinc-800 mb-4">
+                Creator Lenny • 3D Studio
+            </span>
+
+            <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-white mb-4">
+                Willkommen bei <span class="bg-gradient-to-r from-amber-400 to-orange-500 bg-clip-text text-transparent">MeshCraft AI</span>
+            </h1>
+
+            <p class="text-sm sm:text-base text-zinc-400 mb-8 max-w-md leading-relaxed">
+                Verwandle Bilder, Logos und Fotos in gestochen scharfe 3D-Gravuren und Multi-Color-Reliefs für deinen 3D-Drucker.
+            </p>
+
+            <button id="btn-start-app" class="group bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 active:scale-[0.98] text-zinc-950 font-bold text-base sm:text-lg py-3.5 px-8 rounded-xl border border-orange-400/50 shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2.5 cursor-pointer">
+                <span>Beginnen Sie hier</span>
+                <svg class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Update V 0.0.10 Fenster (erscheint nach "Beginnen Sie hier") -->
+    <div id="update-modal" class="hidden fixed inset-0 z-50 bg-[#0d0f14]/95 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-300">
+        <div class="bg-[#151821] border border-zinc-700/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 relative overflow-hidden">
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center font-mono font-bold text-sm">
+                        🚀
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Was ist neu?</span>
+                        <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">Update V 0.0.10</h2>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-950/80 text-emerald-400 border border-emerald-800/70">
+                    Neu
+                </span>
+            </div>
+
+            <ul class="space-y-3 text-xs sm:text-sm text-zinc-300 max-h-[55vh] overflow-y-auto pr-1">
+                <li class="flex items-start gap-2.5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-3">
+                    <span class="text-amber-400 font-bold mt-0.5">🌓</span>
+                    <div>
+                        <strong class="text-white">Neues 2–5 Farben Studio (Schwarz / Weiß / Grau):</strong>
+                        <p class="text-zinc-400 text-xs mt-0.5">Eigener Editor mit Live-Vorschau, Kontrast- & Schwarz/Weiß-Balance sowie strikter 2-, 3- oder 5-Farben-Gravur inklusive Detail-Erhaltung.</p>
+                    </div>
+                </li>
+                <li class="flex items-start gap-2.5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-3">
+                    <span class="text-amber-400 font-bold mt-0.5">🖨️</span>
+                    <div>
+                        <strong class="text-white">Universal-Slicer-Export (.STL, .3MF, .OBJ & .PLY):</strong>
+                        <p class="text-zinc-400 text-xs mt-0.5">1:1 kompatibel mit Anycubic Slicer, Bambu Studio, OrcaSlicer, PrusaSlicer & Cura – mit echten Filament-Farbteilen und sauberer Z=0 Basis.</p>
+                    </div>
+                </li>
+                <li class="flex items-start gap-2.5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-3">
+                    <span class="text-amber-400 font-bold mt-0.5">⚡</span>
+                    <div>
+                        <strong class="text-white">Kombi-Boost bis 100.000 % & Ultra-Auflösung:</strong>
+                        <p class="text-zinc-400 text-xs mt-0.5">Pixel bis 1 Billion px, Qualität bis 1 Milliarde % und direkter Multiplikator bis 100.000× mit glatten, rissfreien Seitenwänden.</p>
+                    </div>
+                </li>
+                <li class="flex items-start gap-2.5 bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-3">
+                    <span class="text-amber-400 font-bold mt-0.5">🌑</span>
+                    <div>
+                        <strong class="text-white">Neues Dark-Mode Studio & Willkommens-Screen:</strong>
+                        <p class="text-zinc-400 text-xs mt-0.5">Augenschonende dunkle Benutzeroberfläche mit verbesserter Tiefenschattierung im 1-Farben-Modus.</p>
+                    </div>
+                </li>
+            </ul>
+
+            <div class="pt-2 flex justify-end">
+                <button id="btn-close-update" class="w-full sm:w-auto bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 active:scale-[0.99] text-zinc-950 font-bold text-sm py-2.5 px-6 rounded-xl border border-orange-400/50 shadow-lg shadow-orange-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Verstanden & Weiter zum Editor</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Neuer 2- bis 5-Farben Schwarz-Weiß-Grau Editor (Modal) -->
+    <div id="bw-editor-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-[#151821] border border-zinc-700 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-sm">🌓</span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-white">2–5 Farben Studio (Schwarz / Weiß / Grau)</h2>
+                        <p class="text-[11px] text-zinc-400">Perfekt für Multi-Color 3D-Druck (Anycubic ACE Pro / AMS)</p>
+                    </div>
+                </div>
+                <button id="btn-close-bw-editor" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-800 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Farbstufen-Auswahl: 2 Farben, 3 Farben oder 5 Farben -->
+            <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Farbstufen wählen:</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" data-bw-levels="2" class="bw-level-btn py-2 px-2.5 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-left transition cursor-pointer">
+                        <div class="text-xs font-bold text-white flex items-center justify-between">
+                            <span>2 Farben</span>
+                            <span class="flex gap-0.5"><span class="w-2.5 h-2.5 rounded-full bg-white border border-zinc-500"></span><span class="w-2.5 h-2.5 rounded-full bg-black border border-zinc-500"></span></span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 mt-0.5">Weiß & Schwarz</div>
+                    </button>
+                    <button type="button" data-bw-levels="3" class="bw-level-btn py-2 px-2.5 rounded-xl border-2 border-amber-500 bg-amber-950/30 text-left transition cursor-pointer">
+                        <div class="text-xs font-bold text-amber-300 flex items-center justify-between">
+                            <span>3 Farben</span>
+                            <span class="flex gap-0.5"><span class="w-2.5 h-2.5 rounded-full bg-white"></span><span class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span><span class="w-2.5 h-2.5 rounded-full bg-black"></span></span>
+                        </div>
+                        <div class="text-[10px] text-zinc-300 mt-0.5">Weiß, Grau & Schwarz</div>
+                    </button>
+                    <button type="button" data-bw-levels="5" class="bw-level-btn py-2 px-2.5 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-left transition cursor-pointer">
+                        <div class="text-xs font-bold text-white flex items-center justify-between">
+                            <span>5 Farben</span>
+                            <span class="flex gap-0.5"><span class="w-2 h-2 rounded-full bg-white"></span><span class="w-2 h-2 rounded-full bg-zinc-300"></span><span class="w-2 h-2 rounded-full bg-zinc-500"></span><span class="w-2 h-2 rounded-full bg-zinc-700"></span><span class="w-2 h-2 rounded-full bg-black"></span></span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 mt-0.5">Weiß, Hell-, Mittel-, Dunkelgrau, Schwarz</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bild-Upload im Editor & Live-Vorschau -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div id="bw-drop-zone" class="border-2 border-dashed border-zinc-700 hover:border-amber-500 rounded-xl p-4 text-center cursor-pointer bg-zinc-900/70 hover:bg-amber-950/20 transition flex flex-col items-center justify-center min-h-[170px]">
+                    <input type="file" id="bw-file-input" accept="image/*" class="hidden">
+                    <div class="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 text-amber-400 flex items-center justify-center mb-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <p class="text-xs font-semibold text-zinc-200">Neues Bild reinpacken</p>
+                    <p class="text-[10px] text-zinc-400 mt-1">Klicken, reinziehen oder Strg+V<br>(oder aktuelles Bild nutzen)</p>
+                </div>
+
+                <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 flex flex-col items-center justify-center min-h-[170px]">
+                    <span class="text-[10px] font-mono text-zinc-400 mb-1.5">Vorschau (<span id="bw-preview-badge">3 Farben</span>)</span>
+                    <canvas id="bw-preview-canvas" class="max-h-36 max-w-full rounded border border-zinc-800 object-contain"></canvas>
+                </div>
+            </div>
+
+            <!-- Kontrast-Feintuning im Editor -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-zinc-900/80 border border-zinc-800 rounded-xl p-2.5">
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium text-zinc-300">Kontrast</span>
+                        <span id="val-bw-contrast" class="font-mono text-amber-400">120%</span>
+                    </div>
+                    <input type="range" id="bw-contrast-slider" min="60" max="220" value="120" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-medium text-zinc-300">Schwarz/Weiß-Balance</span>
+                        <span id="val-bw-bias" class="font-mono text-amber-400">0</span>
+                    </div>
+                    <input type="range" id="bw-bias-slider" min="-40" max="40" value="0" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+                <button type="button" id="btn-cancel-bw" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition cursor-pointer">Abbrechen</button>
+                <button type="button" id="btn-apply-bw" class="px-5 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-zinc-950 text-xs font-bold shadow-md transition cursor-pointer">
+                    Übernehmen & in 3D gravieren
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hugging Face Spaces-Style Header (Dark) -->
+    <header class="border-b border-zinc-800 bg-[#13161d] sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-0">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3">
+                <!-- Left: Space Breadcrumb & Creator Badge -->
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 border border-orange-500/40 flex items-center justify-center shadow-2xs text-white">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                            <line x1="12" y1="22.08" x2="12" y2="12"/>
+                        </svg>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap text-sm sm:text-base">
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-300 transition">
+                            <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 text-[10px] font-bold text-white flex items-center justify-center">L</span>
+                            Creator: <strong class="text-white font-semibold">Lenny</strong>
+                        </span>
+                        <span class="text-zinc-600 font-light">/</span>
+                        <h1 class="font-bold tracking-tight text-white flex items-center gap-2">
+                            MeshCraft AI
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/80 text-emerald-400 border border-emerald-800/80">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                Running on ZeroGPU
+                            </span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Right: Space Tags -->
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-950/60 text-amber-300 border border-amber-700/60 font-mono">
+                        Image-to-STL / 3MF
+                    </span>
+                </div>
+            </div>
+
+            <!-- Hugging Face Space Navigation Bar -->
+            <div class="flex items-center gap-5 text-xs font-medium text-zinc-400 -mb-px">
+                <span class="pb-2.5 border-b-2 border-amber-500 text-white font-semibold flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    App
+                </span>
+                <span class="pb-2.5 hover:text-zinc-200 flex items-center gap-1.5 cursor-default">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    STL Engine v2.5
+                </span>
+                <span class="pb-2.5 hover:text-zinc-200 hidden sm:flex items-center gap-1.5 cursor-default">
+                    <span class="px-1.5 py-0.2 rounded bg-zinc-800 text-[10px] font-mono text-zinc-400">MIT</span>
+                    3D-Print Ready
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Benachrichtigungs-Banner (statt alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Hauptbereich: Immer 2 Spalten nebeneinander (Links Steuerung, Rechts 3D Output) -->
+    <main class="flex-1 w-full px-3 sm:px-5 py-2.5 grid grid-cols-2 gap-3.5 items-stretch">
+        
+        <!-- Linke Spalte -->
+        <div class="flex flex-col gap-2 min-w-0">
+            
+            <!-- SOFORT SICHTBARE AKTIONSLEISTE -->
+            <div class="bg-[#151821] border border-zinc-800 rounded-xl p-2 shadow-sm flex gap-2">
+                <button id="btn-generate" class="flex-1 bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 active:scale-[0.99] text-zinc-950 font-semibold py-1.5 px-3.5 rounded-lg border border-orange-500/40 shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                    Generate 3D Block
+                </button>
+                <div class="flex items-stretch">
+                    <button id="btn-download" disabled class="bg-zinc-800 hover:bg-zinc-700 disabled:bg-zinc-900/80 disabled:text-zinc-600 disabled:border-zinc-800 disabled:cursor-not-allowed active:scale-[0.99] text-white font-semibold py-1.5 px-3 rounded-l-lg border border-zinc-700 transition flex items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span id="btn-download-label">STL Export</span>
+                    </button>
+                    <select id="export-format-select" title="Export-Dateiformat wählen" class="bg-zinc-900 text-zinc-200 border-y border-r border-zinc-700 rounded-r-lg px-1.5 text-xs font-mono font-semibold focus:outline-none cursor-pointer">
+                        <option value="stl">.STL</option>
+                        <option value="3mf">.3MF (Farbe)</option>
+                        <option value="obj">.OBJ (Farbe)</option>
+                        <option value="ply">.PLY (Farbe)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 1. Bild Upload & Modus-Auswahl (Kompakt nebeneinander) -->
+            <div class="bg-[#151821] border border-zinc-800 rounded-xl p-2.5 shadow-sm space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                    <!-- Kompakte Dropzone links -->
+                    <div id="drop-zone" class="sm:col-span-6 relative border-2 border-dashed border-zinc-700 hover:border-amber-500 rounded-lg p-2.5 text-center cursor-pointer transition-all bg-zinc-900/60 hover:bg-amber-950/20 group">
+                        <input type="file" id="file-input" accept="image/*" class="hidden">
+                        <div id="upload-prompt" class="flex items-center gap-2.5 text-left">
+                            <div class="w-8 h-8 shrink-0 rounded-lg bg-zinc-800 border border-zinc-700 shadow-2xs group-hover:border-amber-500/70 text-zinc-400 group-hover:text-amber-400 flex items-center justify-center transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[11px] font-semibold text-zinc-200 truncate">Bild / <kbd class="px-1 bg-zinc-800 rounded border border-zinc-700 font-mono text-[10px] text-zinc-300">Strg+V</kbd></p>
+                                <p class="text-[10px] text-zinc-500 truncate">PNG, JPG, Screenshot</p>
+                            </div>
+                        </div>
+                        <!-- Bildvorschau -->
+                        <div id="preview-wrapper" class="hidden items-center justify-between gap-2">
+                            <img id="image-preview" alt="Hochgeladene Vorschau" class="max-h-12 rounded border border-zinc-700 shadow-2xs object-contain bg-zinc-950">
+                            <span class="text-[10px] text-zinc-400 text-right leading-tight">Klicken / Strg+V<br>zum Ändern</span>
+                        </div>
+                    </div>
+
+                    <!-- Rechts: Demos + Farb-Modus + Richtung/Typ -->
+                    <div class="sm:col-span-6 space-y-1.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-500">Modus & Demo</span>
+                            <div class="flex items-center gap-1">
+                                <button id="btn-demo-owl" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 border border-amber-800/70 font-medium transition cursor-pointer">
+                                    🦉 Eule
+                                </button>
+                                <button id="btn-demo" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-medium transition cursor-pointer">
+                                    Text-Demo
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Farb-Modus (Normal | 2-5 Farben | Alle Farben) -->
+                        <div class="p-0.5 bg-zinc-900 rounded-lg border border-zinc-800 grid grid-cols-3 gap-0.5">
+                            <button type="button" id="color-mode-single" class="py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer">
+                                Normal (1 Farbe)
+                            </button>
+                            <button type="button" id="color-mode-bw" class="py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                                🌓 2–5 Farben
+                            </button>
+                            <button type="button" id="color-mode-multi" class="py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                                🎨 Alle Farben
+                            </button>
+                        </div>
+
+                        <!-- Richtung & Typ -->
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div class="p-0.5 bg-zinc-900 rounded-lg border border-zinc-800 grid grid-cols-2 gap-0.5">
+                                <button type="button" id="mode-engrave" class="py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer">
+                                    Eingraviert
+                                </button>
+                                <button type="button" id="mode-emboss" class="py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                                    Erhaben
+                                </button>
+                            </div>
+                            <div class="p-0.5 bg-zinc-900 rounded-lg border border-zinc-800 grid grid-cols-2 gap-0.5">
+                                <button type="button" id="type-text" class="py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer">
+                                    Text/Logo
+                                </button>
+                                <button type="button" id="type-photo" class="py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                                    Foto-Relief
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gradio Tab-Leiste für Einstellungen -->
+            <div class="bg-[#151821] border border-zinc-800 rounded-xl shadow-sm overflow-hidden">
+                <div class="grid grid-cols-2 border-b border-zinc-800 bg-zinc-900/80 text-xs font-semibold">
+                    <button type="button" id="tab-btn-quality" class="py-1.5 px-3 border-b-2 border-amber-500 text-white bg-[#151821] transition cursor-pointer">
+                        Pixel, Qualität & Bild
+                    </button>
+                    <button type="button" id="tab-btn-block" class="py-1.5 px-3 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition cursor-pointer">
+                        Block-Maße, Rahmen & Farbe
+                    </button>
+                </div>
+
+                <!-- TAB 1: PIXEL, QUALITÄT & BILD-OPTIMIERUNG -->
+                <div id="tab-panel-quality" class="p-3 space-y-3">
+                    <!-- 1. Pixel als großes, sauber ausgefülltes 3-Spalten-Grid -->
+                    <div>
+                        <div class="flex justify-between items-center text-xs mb-1.5">
+                            <span class="font-semibold text-zinc-200">1. Pixel-Auflösung</span>
+                            <span id="val-resolution" class="text-amber-400 font-mono text-xs font-semibold">320 Pixel</span>
+                        </div>
+                        <input type="hidden" id="resolution-select" value="320">
+                        <div id="pixel-grid" class="grid grid-cols-3 gap-1.5 max-h-[120px] overflow-y-auto p-1.5 bg-zinc-900/90 border border-zinc-800 rounded-lg">
+                            <button type="button" data-val="50" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50 px</button>
+                            <button type="button" data-val="120" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">120 px</button>
+                            <button type="button" data-val="320" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono bg-amber-500 text-zinc-950 font-semibold shadow-2xs cursor-pointer">320 px</button>
+                            <button type="button" data-val="650" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">650 px</button>
+                            <button type="button" data-val="1200" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1.200 px</button>
+                            <button type="button" data-val="2500" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">2.500 px</button>
+                            <button type="button" data-val="5000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">5.000 px</button>
+                            <button type="button" data-val="10000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10.000 px</button>
+                            <button type="button" data-val="15000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">15.000 px</button>
+                            <button type="button" data-val="25000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">25.000 px</button>
+                            <button type="button" data-val="40000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">40.000 px</button>
+                            <button type="button" data-val="80000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">80.000 px</button>
+                            <button type="button" data-val="120000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">120.000 px</button>
+                            <button type="button" data-val="400000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">400.000 px</button>
+                            <button type="button" data-val="800000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">800.000 px</button>
+                            <button type="button" data-val="1000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1 Mio. px</button>
+                            <button type="button" data-val="5000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">5 Mio. px</button>
+                            <button type="button" data-val="10000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10 Mio. px</button>
+                            <button type="button" data-val="50000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50 Mio. px</button>
+                            <button type="button" data-val="100000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">100 Mio. px</button>
+                            <button type="button" data-val="500000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">500 Mio. px</button>
+                            <button type="button" data-val="1000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1 Mrd. px</button>
+                            <button type="button" data-val="5000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">5 Mrd. px</button>
+                            <button type="button" data-val="10000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10 Mrd. px</button>
+                            <button type="button" data-val="50000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50 Mrd. px</button>
+                            <button type="button" data-val="100000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">100 Mrd. px</button>
+                            <button type="button" data-val="500000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">500 Mrd. px</button>
+                            <button type="button" data-val="1000000000000" class="px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer col-span-3">1 Billion px</button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Qualität als großes, sauber ausgefülltes 3-Spalten-Grid -->
+                    <div>
+                        <div class="flex justify-between items-center text-xs mb-1.5">
+                            <span class="font-semibold text-zinc-200">2. Qualität</span>
+                            <span id="val-quality" class="text-amber-400 font-mono text-xs font-semibold">80%</span>
+                        </div>
+                        <input type="hidden" id="quality-select" value="80">
+                        <div id="quality-grid" class="grid grid-cols-3 gap-1.5 max-h-[120px] overflow-y-auto p-1.5 bg-zinc-900/90 border border-zinc-800 rounded-lg">
+                            <button type="button" data-val="1" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1%</button>
+                            <button type="button" data-val="10" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10%</button>
+                            <button type="button" data-val="30" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">30%</button>
+                            <button type="button" data-val="50" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50%</button>
+                            <button type="button" data-val="80" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono bg-amber-500 text-zinc-950 font-semibold shadow-2xs cursor-pointer">80%</button>
+                            <button type="button" data-val="100" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">100%</button>
+                            <button type="button" data-val="150" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">150%</button>
+                            <button type="button" data-val="250" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">250%</button>
+                            <button type="button" data-val="400" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">400%</button>
+                            <button type="button" data-val="600" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">600%</button>
+                            <button type="button" data-val="1000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1.000%</button>
+                            <button type="button" data-val="3000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">3.000%</button>
+                            <button type="button" data-val="5000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">5.000%</button>
+                            <button type="button" data-val="8000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">8.000%</button>
+                            <button type="button" data-val="10000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10.000%</button>
+                            <button type="button" data-val="50000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50.000%</button>
+                            <button type="button" data-val="100000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">100.000%</button>
+                            <button type="button" data-val="500000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">500.000%</button>
+                            <button type="button" data-val="1000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">1 Mio. %</button>
+                            <button type="button" data-val="5000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">5 Mio. %</button>
+                            <button type="button" data-val="10000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">10 Mio. %</button>
+                            <button type="button" data-val="50000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">50 Mio. %</button>
+                            <button type="button" data-val="100000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">100 Mio. %</button>
+                            <button type="button" data-val="500000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer">500 Mio. %</button>
+                            <button type="button" data-val="1000000000" class="qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer col-span-3">1 Milliarde %</button>
+                        </div>
+                    </div>
+
+                    <!-- Kombi-Multiplikator: Pixel & Qualität Booster (1% bis 100.000%) -->
+                    <div class="bg-amber-950/25 border border-amber-800/50 rounded-lg p-2.5 space-y-1.5">
+                        <div class="flex flex-wrap justify-between items-center gap-1.5 text-xs">
+                            <span class="font-semibold text-zinc-100">⚡ Kombi-Boost (Pixel × Qualität)</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="combo-boost-input" min="1" max="100000" step="1" value="1" class="w-24 bg-zinc-900 border border-amber-700/60 rounded px-2 py-0.5 text-xs font-mono font-bold text-amber-300 text-right focus:outline-none focus:border-amber-500">
+                                <span class="text-amber-400 font-mono text-xs font-bold">%</span>
+                            </div>
+                        </div>
+                        <input type="range" id="combo-boost-slider" min="1" max="100000" step="1" value="1" class="w-full accent-amber-500 bg-zinc-800 h-2 rounded-lg cursor-pointer">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-zinc-400">
+                            <span id="val-combo-boost">1× Multiplikator (Standard)</span>
+                            <span id="val-effective-stats" class="font-semibold text-zinc-200">320 Pixel • 80%</span>
+                        </div>
+                    </div>
+
+                    <!-- Voll ausgefüllter Block: Oben 3. Schliff, Mitte Kontur-Grenze, Unten Nachschärfen -->
+                    <div class="space-y-2.5 bg-zinc-900/80 p-2.5 rounded-lg border border-zinc-800">
+                        <!-- Oben: 3. Schliff (volle Breite, 3 ausfüllende Buttons) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-zinc-200">3. Schliff</span>
+                            </div>
+                            <input type="hidden" id="bevel-profile-select" value="sharp">
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" data-bevel="sharp" class="bevel-btn py-1.5 px-2 rounded-md text-xs font-semibold bg-amber-500 text-zinc-950 shadow-2xs cursor-pointer">Präzise & Direkt</button>
+                                <button type="button" data-bevel="vcarve" class="bevel-btn py-1.5 px-2 rounded-md text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 cursor-pointer">V-Carve (Schräg)</button>
+                                <button type="button" data-bevel="dome" class="bevel-btn py-1.5 px-2 rounded-md text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 cursor-pointer">Abgerundet (Kuppel)</button>
+                            </div>
+                        </div>
+
+                        <!-- Mitte: Kontur-Grenze (volle Breite) -->
+                        <div id="threshold-group">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-zinc-200">Kontur-Grenze</span>
+                                <span id="val-threshold" class="text-amber-400 font-mono text-xs font-semibold">140</span>
+                            </div>
+                            <input type="range" id="threshold-slider" min="20" max="235" value="140" class="w-full accent-amber-500 bg-zinc-800 h-2 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- Unten: Nachschärfen (volle Breite) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-zinc-200">Nachschärfen</span>
+                                <span id="val-sharpen" class="text-amber-400 font-mono text-xs font-semibold">0%</span>
+                            </div>
+                            <input type="range" id="sharpen-slider" min="0" max="100" step="10" value="0" class="w-full accent-amber-500 bg-zinc-800 h-2 rounded-lg cursor-pointer">
+                        </div>
+                    </div>
+
+                    <!-- Linie 3: Glättung | Kontrast | Farb-Kraft (3 Spalten!) -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-zinc-400">Glättung</span>
+                                <span id="val-smooth" class="font-mono text-[10px] text-zinc-300">1.0 px</span>
+                            </div>
+                            <input type="range" id="smooth-slider" min="0" max="4" step="0.5" value="1.0" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-zinc-400">Kontrast</span>
+                                <span id="val-contrast" class="font-mono text-[10px] text-zinc-300">100%</span>
+                            </div>
+                            <input type="range" id="contrast-slider" min="40" max="220" value="100" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="text-zinc-400">Farb-Kraft</span>
+                                <span id="val-vibrance" class="font-mono text-[10px] text-amber-400">145%</span>
+                            </div>
+                            <input type="range" id="vibrance-slider" min="80" max="220" step="5" value="145" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                        </div>
+                    </div>
+
+                    <!-- Versteckter Helligkeits-Slider für Kompatibilität -->
+                    <input type="hidden" id="brightness-slider" value="100">
+                    <span id="val-brightness" class="hidden">100%</span>
+
+                    <!-- Schalter: Invertieren & Hintergrund säubern -->
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-zinc-800">
+                        <label class="flex items-center justify-between bg-zinc-900/80 px-2.5 py-1 rounded-lg border border-zinc-800 cursor-pointer">
+                            <span class="text-[11px] font-medium text-zinc-300">Farben umkehren</span>
+                            <input type="checkbox" id="invert-colors" class="accent-amber-500 rounded">
+                        </label>
+                        <label class="flex items-center justify-between bg-zinc-900/80 px-2.5 py-1 rounded-lg border border-zinc-800 cursor-pointer">
+                            <span class="text-[11px] font-medium text-zinc-300">Sockel glätten</span>
+                            <input type="checkbox" id="clean-bg" checked class="accent-amber-500 rounded">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- TAB 2: BLOCK-MASSE, RAHMEN & FARBE -->
+                <div id="tab-panel-block" class="hidden p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-zinc-400">Abmessungen (mm)</span>
+                        <label class="flex items-center gap-1 text-[11px] text-zinc-400 cursor-pointer select-none">
+                            <input type="checkbox" id="lock-aspect" checked class="accent-amber-500 rounded">
+                            Proportionen sperren
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-0.5">Breite X (mm)</label>
+                            <input type="number" id="block-width" value="100" min="15" max="400" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-0.5">Höhe Y (mm)</label>
+                            <input type="number" id="block-height" value="60" min="15" max="400" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-0.5">Sockel Z (mm)</label>
+                            <input type="number" id="base-height" value="6" min="1.5" max="80" step="0.5" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-mono text-zinc-100 focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Tiefe / Höhe + Ecken + Rahmen in 3 Spalten -->
+                    <div class="grid grid-cols-3 gap-2 pt-1 border-t border-zinc-800">
+                        <div>
+                            <label id="label-relief-depth" class="block text-[11px] font-semibold text-amber-400 mb-0.5 truncate">Tiefe (mm)</label>
+                            <div class="flex items-center gap-1">
+                                <input type="range" id="relief-depth-slider" min="0.2" max="15" step="0.2" value="2.2" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer">
+                                <input type="number" id="relief-depth" value="2.2" min="0.2" max="25" step="0.2" class="w-12 bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-[11px] font-mono text-zinc-100">
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-0.5">
+                                <span class="font-medium text-zinc-300">Ecken rund</span>
+                                <span id="val-corner-radius" class="font-mono text-amber-400 text-[10px]">4 mm</span>
+                            </div>
+                            <input type="range" id="corner-radius-slider" min="0" max="25" step="1" value="4" class="w-full accent-amber-500 bg-zinc-800 h-1.5 rounded-lg cursor-pointer mt-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-300 mb-0.5">Cooler Rahmen</label>
+                            <select id="frame-style-select" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-medium text-zinc-200 focus:outline-none focus:border-amber-500">
+                                <option value="none">Kein Rahmen</option>
+                                <option value="classic" selected>Klassischer 3D-Rahmen</option>
+                                <option value="double">Doppel-Linien Rahmen</option>
+                                <option value="bevel">Abgeschrägter Rahmen</option>
+                                <option value="plaque">Deko-Schild (Nieten)</option>
+                                <option value="cyber">Cyber / Tech-Ecken</option>
+                                <option value="wave">Wellen-Design Rahmen</option>
+                                <option value="rope">Kordel / Flecht-Rahmen</option>
+                                <option value="pixel">Zinnen / Pixel-Rahmen</option>
+                                <option value="triple">Dreifach-Luxusrahmen</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Farbe des 3D-Blocks -->
+                    <div class="pt-1 border-t border-zinc-800">
+                        <div class="flex justify-between items-center text-[11px] mb-1">
+                            <span class="font-medium text-zinc-300">Block-Farbe (Normal-Modus)</span>
+                            <span id="val-brick-color" class="font-mono text-zinc-400 uppercase">#f59e0b</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" data-color="#f59e0b" title="Gold / Amber" class="color-swatch w-5 h-5 rounded-full bg-[#f59e0b] border-2 border-white cursor-pointer"></button>
+                            <button type="button" data-color="#f8fafc" title="Filament Weiß" class="color-swatch w-5 h-5 rounded-full bg-[#f8fafc] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#1e293b" title="Carbon Schwarz" class="color-swatch w-5 h-5 rounded-full bg-[#1e293b] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#ef4444" title="Signalrot" class="color-swatch w-5 h-5 rounded-full bg-[#ef4444] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#3b82f6" title="Kobaltblau" class="color-swatch w-5 h-5 rounded-full bg-[#3b82f6] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#10b981" title="Smaragdgrün" class="color-swatch w-5 h-5 rounded-full bg-[#10b981] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#8b5cf6" title="Violett" class="color-swatch w-5 h-5 rounded-full bg-[#8b5cf6] border border-zinc-600 cursor-pointer"></button>
+                            <button type="button" data-color="#94a3b8" title="Silbergrau" class="color-swatch w-5 h-5 rounded-full bg-[#94a3b8] border border-zinc-600 cursor-pointer"></button>
+                            <label class="ml-auto inline-flex items-center gap-1 text-[11px] text-zinc-300 cursor-pointer bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5">
+                                <span>Eigene:</span>
+                                <input type="color" id="brick-color-picker" value="#f59e0b" class="w-3.5 h-3.5 p-0 border-0 bg-transparent cursor-pointer">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rechte Spalte: Einzige 3D Output Vorschau (immer rechts!) -->
+        <div class="flex flex-col bg-[#151821] border border-zinc-800 rounded-xl overflow-hidden shadow-sm min-h-[500px] relative min-w-0">
+            <!-- Top Bar im Viewer -->
+            <div class="border-b border-zinc-800 bg-zinc-900/90 px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-10">
+                <div class="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+                    <span class="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-zinc-100 font-semibold">3D Output</span>
+                    <span id="mesh-stats">Bereit zum Generieren</span>
+                </div>
+                <button id="btn-reset-cam" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-2.5 py-1 rounded-md text-xs font-medium text-zinc-200 transition shadow-2xs">
+                    Kamera zentrieren
+                </button>
+            </div>
+
+            <!-- Lade-Overlay -->
+            <div id="loading-overlay" class="hidden absolute inset-0 z-20 bg-[#0d0f14]/80 backdrop-blur-xs flex flex-col items-center justify-center">
+                <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p class="text-sm font-semibold text-zinc-100">Berechne 3D-Geometrie...</p>
+                <p class="text-xs text-zinc-400 mt-1">Erstelle wasserdichtes STL / 3MF-Mesh</p>
+            </div>
+
+            <!-- Three.js Canvas Container -->
+            <div id="canvas-container" class="w-full h-full flex-1 cursor-grab active:cursor-grabbing bg-[#0f1117]"></div>
+
+            <!-- Bottom Steuerungs-Hinweis -->
+            <div class="bg-[#13161d] border-t border-zinc-800 px-4 py-2.5 text-xs text-zinc-400 flex flex-wrap justify-between items-center gap-2">
+                <span>🖱️ Linksklick: Drehen • Rechtsklick: Verschieben • Mausrad: Zoomen</span>
+                <span id="dimensions-badge" class="font-mono text-zinc-200 bg-zinc-800 px-2 py-0.5 rounded border border-zinc-700">100 × 60 × 8 mm</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer mit Creator Lenny Credit -->
+    <footer class="border-t border-zinc-800 bg-[#13161d] py-2.5 px-4 text-center text-xs text-zinc-500 flex items-center justify-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+        </svg>
+        <span>MeshCraft AI • Built by <span class="font-semibold text-zinc-300">Creator Lenny</span></span>
+    </footer>
+
+    <!-- Verstecktes Canvas für Bildverarbeitung -->
+    <canvas id="process-canvas" class="hidden"></canvas>
+
+    <script>
+        // ==========================================
+        // 1. ZUSTANDSVARIABLEN & DOM ELEMENTE
+        // ==========================================
+        let currentImage = null;
+        let isEngraveMode = true; // true = eingraviert (nach innen), false = erhaben (nach außen)
+        let isPhotoMode = false;  // false = scharfer Text/Logo, true = weiches 3D-Höhenrelief für Fotos
+        let colorMode = 'single'; // 'single' = 1 Block-Farbe, 'bw' = 2-5 Graustufen-Farben, 'multi' = alle Farben
+        let bwLevelsCount = 3;    // 2 (S/W), 3 (S/G/W), 5 (S/DG/G/HG/W)
+        let bwEditorSourceImage = null;
+        let currentGeometry = null;
+        let currentMesh = null;
+
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const previewWrapper = document.getElementById('preview-wrapper');
+        const imagePreview = document.getElementById('image-preview');
+        
+        const btnColorSingle = document.getElementById('color-mode-single');
+        const btnColorBw = document.getElementById('color-mode-bw');
+        const btnColorMulti = document.getElementById('color-mode-multi');
+        const btnTypeText = document.getElementById('type-text');
+        const btnTypePhoto = document.getElementById('type-photo');
+        const btnEngrave = document.getElementById('mode-engrave');
+        const btnEmboss = document.getElementById('mode-emboss');
+        const invertCheckbox = document.getElementById('invert-colors');
+        
+        const thresholdGroup = document.getElementById('threshold-group');
+        const thresholdSlider = document.getElementById('threshold-slider');
+        const valThreshold = document.getElementById('val-threshold');
+        const contrastSlider = document.getElementById('contrast-slider');
+        const valContrast = document.getElementById('val-contrast');
+        const brightnessSlider = document.getElementById('brightness-slider');
+        const valBrightness = document.getElementById('val-brightness');
+        const smoothSlider = document.getElementById('smooth-slider');
+        const valSmooth = document.getElementById('val-smooth');
+        const vibranceSlider = document.getElementById('vibrance-slider');
+        const valVibrance = document.getElementById('val-vibrance');
+        const sharpenSlider = document.getElementById('sharpen-slider');
+        const valSharpen = document.getElementById('val-sharpen');
+        const bevelProfileSelect = document.getElementById('bevel-profile-select');
+        const cleanBgCheckbox = document.getElementById('clean-bg');
+
+        const resolutionSelect = document.getElementById('resolution-select');
+        const valResolution = document.getElementById('val-resolution');
+        const qualitySelect = document.getElementById('quality-select');
+        const valQuality = document.getElementById('val-quality');
+        const comboBoostSlider = document.getElementById('combo-boost-slider');
+        const comboBoostInput = document.getElementById('combo-boost-input');
+        const valComboBoost = document.getElementById('val-combo-boost');
+        const valEffectiveStats = document.getElementById('val-effective-stats');
+
+        function formatBigNumber(n) {
+            if (n >= 1e15) return `${(n / 1e15).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Billiarden`;
+            if (n >= 1e12) return `${(n / 1e12).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Billionen`;
+            if (n >= 1e9) return `${(n / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mrd.`;
+            if (n >= 1e6) return `${(n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio.`;
+            return Math.round(n).toLocaleString('de-DE');
+        }
+
+        function updateEffectiveComboDisplay() {
+            const basePx = parseFloat(resolutionSelect.value) || 320;
+            const baseQual = parseFloat(qualitySelect.value) || 80;
+            const boost = Math.max(1, Math.min(100000, parseInt(comboBoostInput.value, 10) || 1));
+            const effPx = basePx * boost;
+            const effQual = baseQual * boost;
+
+            valComboBoost.textContent = boost >= 10000 ? `${boost.toLocaleString('de-DE')}× ULTRA MAX` : `${boost.toLocaleString('de-DE')}× Multiplikator`;
+            valEffectiveStats.textContent = `${formatBigNumber(effPx)} Pixel • ${formatBigNumber(effQual)}%`;
+        }
+
+        comboBoostSlider.addEventListener('input', () => {
+            comboBoostInput.value = comboBoostSlider.value;
+            updateEffectiveComboDisplay();
+        });
+        comboBoostSlider.addEventListener('change', () => {
+            if (currentImage) generate3DBlock();
+        });
+
+        comboBoostInput.addEventListener('input', () => {
+            const val = Math.max(1, Math.min(100000, parseInt(comboBoostInput.value, 10) || 1));
+            comboBoostSlider.value = val;
+            updateEffectiveComboDisplay();
+        });
+        comboBoostInput.addEventListener('change', () => {
+            const val = Math.max(1, Math.min(100000, parseInt(comboBoostInput.value, 10) || 1));
+            comboBoostInput.value = val;
+            comboBoostSlider.value = val;
+            updateEffectiveComboDisplay();
+            if (currentImage) generate3DBlock();
+        });
+
+        const brickColorPicker = document.getElementById('brick-color-picker');
+        const valBrickColor = document.getElementById('val-brick-color');
+        const colorSwatches = document.querySelectorAll('.color-swatch');
+        let currentBrickColor = '#f59e0b';
+
+        const lockAspectCheckbox = document.getElementById('lock-aspect');
+        const inputWidth = document.getElementById('block-width');
+        const inputHeight = document.getElementById('block-height');
+        const inputBaseHeight = document.getElementById('base-height');
+        const inputDepth = document.getElementById('relief-depth');
+        const reliefDepthSlider = document.getElementById('relief-depth-slider');
+        const labelReliefDepth = document.getElementById('label-relief-depth');
+        const cornerRadiusSlider = document.getElementById('corner-radius-slider');
+        const valCornerRadius = document.getElementById('val-corner-radius');
+        const frameStyleSelect = document.getElementById('frame-style-select');
+
+        const btnGenerate = document.getElementById('btn-generate');
+        const btnDownload = document.getElementById('btn-download');
+        const btnDownloadLabel = document.getElementById('btn-download-label');
+        const exportFormatSelect = document.getElementById('export-format-select');
+        const btnDemo = document.getElementById('btn-demo');
+        const btnDemoOwl = document.getElementById('btn-demo-owl');
+        const btnResetCam = document.getElementById('btn-reset-cam');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const meshStats = document.getElementById('mesh-stats');
+        const dimensionsBadge = document.getElementById('dimensions-badge');
+
+        // Tabs
+        const tabBtnQuality = document.getElementById('tab-btn-quality');
+        const tabBtnBlock = document.getElementById('tab-btn-block');
+        const tabPanelQuality = document.getElementById('tab-panel-quality');
+        const tabPanelBlock = document.getElementById('tab-panel-block');
+
+        tabBtnQuality.addEventListener('click', () => {
+            tabBtnQuality.className = 'py-2 px-3 border-b-2 border-amber-500 text-white bg-[#151821] transition cursor-pointer';
+            tabBtnBlock.className = 'py-2 px-3 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition cursor-pointer';
+            tabPanelQuality.classList.remove('hidden');
+            tabPanelBlock.classList.add('hidden');
+        });
+
+        tabBtnBlock.addEventListener('click', () => {
+            tabBtnBlock.className = 'py-2 px-3 border-b-2 border-amber-500 text-white bg-[#151821] transition cursor-pointer';
+            tabBtnQuality.className = 'py-2 px-3 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition cursor-pointer';
+            tabPanelBlock.classList.remove('hidden');
+            tabPanelQuality.classList.add('hidden');
+        });
+
+        // ==========================================
+        // 2. BENACHRICHTIGUNGS-SYSTEM (TOAST)
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
+                success: 'bg-emerald-950 border-emerald-800 text-emerald-200',
+                error: 'bg-rose-950 border-rose-800 text-rose-200'
+            };
+
+            toast.className = `px-4 py-2.5 rounded-lg border shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 3. THREE.JS 3D-SZENE & KAMERA SETUP
+        // ==========================================
+        const canvasContainer = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f1117);
+
+        // Raster auf dem Boden im dunklen Studio-Look
+        const gridHelper = new THREE.GridHelper(250, 25, 0x27272a, 0x18181b);
+        gridHelper.rotation.x = Math.PI / 2;
+        gridHelper.position.z = -0.1;
+        scene.add(gridHelper);
+
+        const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
+        camera.position.set(0, -115, 95);
+        camera.up.set(0, 0, 1);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        canvasContainer.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.target.set(0, 0, 3);
+
+        // Drei-Punkt-Studiobeleuchtung für gestochen scharfe Gravur- & Reliefkanten
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        keyLight.position.set(60, -80, 140);
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xfde68a, 0.35);
+        fillLight.position.set(-90, 60, 80);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.25);
+        rimLight.position.set(0, 110, 45);
+        scene.add(rimLight);
+
+        function resizeRenderer() {
+            const w = canvasContainer.clientWidth || 500;
+            const h = canvasContainer.clientHeight || 500;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h, false);
+        }
+        window.addEventListener('resize', resizeRenderer);
+
+        function resetCamera() {
+            camera.position.set(0, -115, 95);
+            controls.target.set(0, 0, 3);
+            controls.update();
+        }
+        btnResetCam.addEventListener('click', resetCamera);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 4. BILD-UPLOAD, STRG+V & DEMO-GENERATION
+        // ==========================================
+        function syncHeightFromImage() {
+            if (!currentImage || !lockAspectCheckbox.checked) return;
+            const ratio = currentImage.height / currentImage.width;
+            const w = parseFloat(inputWidth.value) || 100;
+            inputHeight.value = Math.max(15, Math.min(400, Math.round(w * ratio * 10) / 10));
+        }
+
+        function loadImageFromSource(src, label = 'Bild') {
+            const img = new Image();
+            img.onload = () => {
+                currentImage = img;
+                imagePreview.src = src;
+                uploadPrompt.classList.add('hidden');
+                previewWrapper.classList.remove('hidden');
+                previewWrapper.classList.add('flex');
+                syncHeightFromImage();
+                generate3DBlock();
+                showToast(`${label} geladen & 3D-Block aktualisiert!`, 'success');
+            };
+            img.onerror = () => {
+                showToast('Bild konnte nicht geladen werden.', 'error');
+            };
+            img.src = src;
+        }
+
+        function handleImageFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('Bitte wähle eine gültige Bilddatei aus.', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => loadImageFromSource(e.target.result, file.name);
+            reader.readAsDataURL(file);
+        }
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleImageFile(e.target.files[0]);
+            }
+        });
+
+        // Zwischenablage (Strg+V) Unterstützung
+        window.addEventListener('paste', (e) => {
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        const bwModal = document.getElementById('bw-editor-modal');
+                        if (!bwModal.classList.contains('hidden')) {
+                            const reader = new FileReader();
+                            reader.onload = (ev) => {
+                                const img = new Image();
+                                img.onload = () => {
+                                    bwEditorSourceImage = img;
+                                    renderBwEditorPreview();
+                                };
+                                img.src = ev.target.result;
+                            };
+                            reader.readAsDataURL(file);
+                        } else {
+                            handleImageFile(file);
+                        }
+                        break;
+                    }
+                }
+            }
+        });
+
+        // Drag & Drop Unterstützung
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-amber-500', 'bg-amber-950/30');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-amber-500', 'bg-amber-950/30');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-amber-500', 'bg-amber-950/30');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleImageFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Text-Demo generieren
+        btnDemo.addEventListener('click', () => {
+            const c = document.createElement('canvas');
+            c.width = 640;
+            c.height = 360;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 74px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('LENNY 3D', c.width / 2, c.height * 0.42);
+
+            ctx.font = '600 32px JetBrains Mono, monospace';
+            ctx.fillText('MESHCRAFT STUDIO', c.width / 2, c.height * 0.68);
+
+            loadImageFromSource(c.toDataURL('image/png'), 'Text-Demo');
+        });
+
+        // Bunte Eulen-Demo generieren (ideal für Multi-Color / .3MF!)
+        btnDemoOwl.addEventListener('click', () => {
+            const c = document.createElement('canvas');
+            c.width = 500;
+            c.height = 500;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 500, 500);
+
+            // Körper (Violett/Blau)
+            ctx.fillStyle = '#4f46e5';
+            ctx.beginPath();
+            ctx.ellipse(250, 290, 125, 145, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bauch (Türkis/Hellblau)
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.ellipse(250, 320, 80, 95, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ohren
+            ctx.fillStyle = '#4f46e5';
+            ctx.beginPath();
+            ctx.moveTo(145, 185); ctx.lineTo(135, 105); ctx.lineTo(205, 155); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(355, 185); ctx.lineTo(365, 105); ctx.lineTo(295, 155); ctx.fill();
+
+            // Augenringe (Goldgelb)
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(205, 215, 44, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(295, 215, 44, 0, Math.PI * 2); ctx.fill();
+
+            // Pupillen (Schwarz)
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath(); ctx.arc(205, 215, 20, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(295, 215, 20, 0, Math.PI * 2); ctx.fill();
+
+            // Schnabel (Orange/Rot)
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(234, 245); ctx.lineTo(266, 245); ctx.lineTo(250, 282);
+            ctx.closePath();
+            ctx.fill();
+
+            loadImageFromSource(c.toDataURL('image/png'), 'Bunte Eulen-Demo');
+        });
+
+        // ==========================================
+        // 5. MODUS- & REGLER-STEUERUNG
+        // ==========================================
+        reliefDepthSlider.addEventListener('input', (e) => {
+            inputDepth.value = e.target.value;
+        });
+        inputDepth.addEventListener('input', (e) => {
+            reliefDepthSlider.value = e.target.value;
+        });
+        cornerRadiusSlider.addEventListener('input', (e) => {
+            valCornerRadius.textContent = `${e.target.value} mm`;
+        });
+        cornerRadiusSlider.addEventListener('change', () => {
+            if (currentImage) generate3DBlock();
+        });
+        frameStyleSelect.addEventListener('change', () => {
+            if (currentImage) generate3DBlock();
+        });
+
+        function updateExportFormatUI(format) {
+            exportFormatSelect.value = format;
+            if (format === '3mf') {
+                btnDownloadLabel.textContent = '3MF Export (Farbe)';
+            } else if (format === 'obj') {
+                btnDownloadLabel.textContent = 'OBJ Export (Farbe)';
+            } else if (format === 'ply') {
+                btnDownloadLabel.textContent = 'PLY Export (Farbe)';
+            } else {
+                btnDownloadLabel.textContent = 'STL Export';
+            }
+        }
+
+        exportFormatSelect.addEventListener('change', (e) => {
+            updateExportFormatUI(e.target.value);
+        });
+
+        // 2- bis 5-Farben Editor Logik
+        const bwEditorModal = document.getElementById('bw-editor-modal');
+        const btnCloseBwEditor = document.getElementById('btn-close-bw-editor');
+        const btnCancelBw = document.getElementById('btn-cancel-bw');
+        const btnApplyBw = document.getElementById('btn-apply-bw');
+        const bwDropZone = document.getElementById('bw-drop-zone');
+        const bwFileInput = document.getElementById('bw-file-input');
+        const bwPreviewCanvas = document.getElementById('bw-preview-canvas');
+        const bwPreviewBadge = document.getElementById('bw-preview-badge');
+        const bwContrastSlider = document.getElementById('bw-contrast-slider');
+        const valBwContrast = document.getElementById('val-bw-contrast');
+        const bwBiasSlider = document.getElementById('bw-bias-slider');
+        const valBwBias = document.getElementById('val-bw-bias');
+
+        // Exakte feste Farbpaletten (keine Extra-Mischfarben!)
+        const BW_PALETTES = {
+            2: [255, 16],                  // Exakt 2 Farben: Weiß & Schwarz
+            3: [255, 136, 16],             // Exakt 3 Farben: Weiß, Grau & Schwarz
+            5: [255, 200, 136, 72, 16]     // Exakt 5 Farben: Weiß, Hellgrau, Mittelgrau, Dunkelgrau & Schwarz
+        };
+
+        function quantizeGrayscaleValue(lum01, levels) {
+            // lum01: 0 = Schwarz, 1 = Weiß
+            if (levels === 2) {
+                return lum01 >= 0.56 ? 255 : 16;
+            } else if (levels === 3) {
+                // Höhere Schwelle für Weiß (0.82), damit helle Lichtreflexe auf Objekten (z.B. Tassenrand) Grau bleiben und nicht mit dem weißen Hintergrund verschmelzen!
+                if (lum01 >= 0.82) return 255;
+                if (lum01 >= 0.36) return 136;
+                return 16;
+            } else {
+                // 5 Farben: Weiß (255), Hellgrau (200), Mittelgrau (136), Dunkelgrau (72), Schwarz (16)
+                if (lum01 >= 0.85) return 255;
+                if (lum01 >= 0.64) return 200;
+                if (lum01 >= 0.43) return 136;
+                if (lum01 >= 0.22) return 72;
+                return 16;
+            }
+        }
+
+        function computeAutoLevelsRange(data) {
+            let minL = 1, maxL = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                const lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+                if (lum < minL) minL = lum;
+                if (lum > maxL) maxL = lum;
+            }
+            if (maxL - minL < 0.08) return { minL: 0, span: 1 };
+            return { minL, span: maxL - minL };
+        }
+
+        // Lokale Kanten- & Detail-Extraktion, damit Figuren (wie der Grinch) und Objekt-Ränder in 2/3 Farben nicht absaufen!
+        function buildDetailEnhancedLuminance(data, w, h, cFactor, bias) {
+            const total = w * h;
+            const baseLum = new Float32Array(total);
+            const { minL, span } = computeAutoLevelsRange(data);
+
+            // Hintergrundfarbe aus den 4 Ecken bestimmen, um Objekt-Umrisse vom Hintergrund zu trennen
+            const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, (total - 1) * 4];
+            let bgR = 0, bgG = 0, bgB = 0;
+            for (const ci of corners) {
+                bgR += data[ci]; bgG += data[ci + 1]; bgB += data[ci + 2];
+            }
+            bgR /= 4; bgG /= 4; bgB /= 4;
+            const bgIsBright = (0.299 * bgR + 0.587 * bgG + 0.114 * bgB) > 180;
+
+            for (let i = 0; i < total; i++) {
+                const idx = i * 4;
+                const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                lum = (lum - minL) / span;
+
+                // Wenn ein Pixel sich farblich deutlich vom weißen Hintergrund abhebt (z.B. heller roter Tassenrand),
+                // verhindern wir, dass es durch Glanzlichter komplett auf 1.0 (Hintergrund-Weiß) rutscht!
+                if (bgIsBright) {
+                    const colorDiff = Math.hypot(r - bgR, g - bgG, b - bgB) / 441.67;
+                    if (colorDiff > 0.16 && lum > 0.76) {
+                        lum = 0.76;
+                    }
+                }
+                baseLum[i] = lum;
+            }
+
+            // Lokaler Durchschnitt (5x5 Umgebung) für adaptive Detail-Erhaltung
+            const localAvg = new Float32Array(total);
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let sum = 0, count = 0;
+                    for (let dy = -2; dy <= 2; dy++) {
+                        const ny = y + dy;
+                        if (ny < 0 || ny >= h) continue;
+                        for (let dx = -2; dx <= 2; dx++) {
+                            const nx = x + dx;
+                            if (nx < 0 || nx >= w) continue;
+                            sum += baseLum[ny * w + nx];
+                            count++;
+                        }
+                    }
+                    localAvg[y * w + x] = sum / count;
+                }
+            }
+
+            const enhanced = new Float32Array(total);
+            for (let i = 0; i < total; i++) {
+                const detail = baseLum[i] - localAvg[i];
+                // Kombiniert globale Helligkeit mit lokalem Detail-Kontrast (rettet dunkle Figuren & helle Linien!)
+                let val = baseLum[i] + detail * 1.35;
+                val = (val - 0.5) * cFactor + 0.5 + bias;
+                enhanced[i] = Math.max(0, Math.min(1, val));
+            }
+            return enhanced;
+        }
+
+        function renderBwEditorPreview() {
+            const srcImg = bwEditorSourceImage || currentImage;
+            if (!srcImg) return;
+
+            const maxDim = 420;
+            const scale = Math.min(1, maxDim / Math.max(srcImg.width, srcImg.height));
+            const w = Math.max(20, Math.round(srcImg.width * scale));
+            const h = Math.max(20, Math.round(srcImg.height * scale));
+            bwPreviewCanvas.width = w;
+            bwPreviewCanvas.height = h;
+
+            const ctx = bwPreviewCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(srcImg, 0, 0, w, h);
+
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+            const cFactor = parseInt(bwContrastSlider.value, 10) / 100;
+            const bias = parseInt(bwBiasSlider.value, 10) / 100;
+            const lumGrid = buildDetailEnhancedLuminance(data, w, h, cFactor, bias);
+
+            for (let i = 0; i < w * h; i++) {
+                const idx = i * 4;
+                const q = quantizeGrayscaleValue(lumGrid[i], bwLevelsCount);
+                data[idx] = q;
+                data[idx + 1] = q;
+                data[idx + 2] = q;
+                data[idx + 3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            bwPreviewBadge.textContent = `Exakt ${bwLevelsCount} Farben`;
+        }
+
+        function openBwEditor() {
+            bwEditorSourceImage = currentImage;
+            bwEditorModal.classList.remove('hidden');
+            renderBwEditorPreview();
+        }
+
+        function closeBwEditor() {
+            bwEditorModal.classList.add('hidden');
+        }
+
+        document.querySelectorAll('.bw-level-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                bwLevelsCount = parseInt(btn.dataset.bwLevels, 10);
+                document.querySelectorAll('.bw-level-btn').forEach(b => {
+                    const active = parseInt(b.dataset.bwLevels, 10) === bwLevelsCount;
+                    b.className = active
+                        ? 'bw-level-btn py-2 px-2.5 rounded-xl border-2 border-amber-500 bg-amber-950/30 text-left transition cursor-pointer'
+                        : 'bw-level-btn py-2 px-2.5 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-left transition cursor-pointer';
+                });
+                renderBwEditorPreview();
+            });
+        });
+
+        bwContrastSlider.addEventListener('input', () => {
+            valBwContrast.textContent = `${bwContrastSlider.value}%`;
+            renderBwEditorPreview();
+        });
+
+        bwBiasSlider.addEventListener('input', () => {
+            valBwBias.textContent = bwBiasSlider.value;
+            renderBwEditorPreview();
+        });
+
+        bwDropZone.addEventListener('click', () => bwFileInput.click());
+        bwFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    bwEditorSourceImage = img;
+                    renderBwEditorPreview();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        btnCloseBwEditor.addEventListener('click', closeBwEditor);
+        btnCancelBw.addEventListener('click', closeBwEditor);
+
+        btnApplyBw.addEventListener('click', () => {
+            const srcImg = bwEditorSourceImage || currentImage;
+            if (!srcImg) {
+                showToast('Bitte lade zuerst ein Bild in den Editor.', 'info');
+                return;
+            }
+            // Kontrast aus dem BW-Editor übernehmen
+            contrastSlider.value = bwContrastSlider.value;
+            valContrast.textContent = `${bwContrastSlider.value}%`;
+
+            // Bild setzen und Modus auf 'bw' aktivieren
+            currentImage = srcImg;
+            imagePreview.src = srcImg.src;
+            uploadPrompt.classList.add('hidden');
+            previewWrapper.classList.remove('hidden');
+            previewWrapper.classList.add('flex');
+            syncHeightFromImage();
+
+            closeBwEditor();
+            setColorMode('bw');
+            showToast(`${bwLevelsCount}-Farben Schwarz-Weiß-Gravur angewendet!`, 'success');
+        });
+
+        function setColorMode(mode) {
+            colorMode = mode;
+            const activeClass = 'py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition bg-amber-500 text-zinc-950 shadow-2xs cursor-pointer';
+            const singleActiveClass = 'py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer';
+            const inactiveClass = 'py-1 px-1 rounded-md text-[10px] font-semibold flex items-center justify-center transition text-zinc-400 hover:text-zinc-200 cursor-pointer';
+
+            btnColorSingle.className = mode === 'single' ? singleActiveClass : inactiveClass;
+            btnColorBw.className = mode === 'bw' ? activeClass : inactiveClass;
+            btnColorMulti.className = mode === 'multi' ? activeClass : inactiveClass;
+
+            if (mode === 'multi' || mode === 'bw') {
+                updateExportFormatUI('3mf');
+            } else {
+                updateExportFormatUI('stl');
+            }
+            if (currentImage) generate3DBlock();
+        }
+
+        btnColorSingle.addEventListener('click', () => setColorMode('single'));
+        btnColorBw.addEventListener('click', () => openBwEditor());
+        btnColorMulti.addEventListener('click', () => setColorMode('multi'));
+
+        function setEngraveMode(engrave) {
+            isEngraveMode = engrave;
+            if (engrave) {
+                btnEngrave.className = 'py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer';
+                btnEmboss.className = 'py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                labelReliefDepth.textContent = 'Tiefe (mm)';
+            } else {
+                btnEmboss.className = 'py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer';
+                btnEngrave.className = 'py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                labelReliefDepth.textContent = 'Höhe (mm)';
+            }
+            if (currentImage) generate3DBlock();
+        }
+
+        btnEngrave.addEventListener('click', () => setEngraveMode(true));
+        btnEmboss.addEventListener('click', () => setEngraveMode(false));
+
+        function setPhotoMode(photo) {
+            isPhotoMode = photo;
+            if (photo) {
+                btnTypePhoto.className = 'py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer';
+                btnTypeText.className = 'py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                thresholdGroup.classList.add('opacity-40', 'pointer-events-none');
+            } else {
+                btnTypeText.className = 'py-0.5 px-1 rounded text-[10px] font-semibold bg-zinc-800 text-white shadow-2xs border border-zinc-700 cursor-pointer';
+                btnTypePhoto.className = 'py-0.5 px-1 rounded text-[10px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer';
+                thresholdGroup.classList.remove('opacity-40', 'pointer-events-none');
+            }
+            if (currentImage) generate3DBlock();
+        }
+
+        btnTypeText.addEventListener('click', () => setPhotoMode(false));
+        btnTypePhoto.addEventListener('click', () => setPhotoMode(true));
+
+        // Pixel-Auswahl Buttons
+        document.querySelectorAll('.px-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.px-btn').forEach(b => {
+                    b.className = 'px-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer' + (b.dataset.val === '1000000000000' ? ' col-span-3' : '');
+                });
+                btn.className = 'px-btn py-1.5 px-2 rounded-md text-xs font-mono bg-amber-500 text-zinc-950 font-semibold shadow-2xs cursor-pointer' + (btn.dataset.val === '1000000000000' ? ' col-span-3' : '');
+                resolutionSelect.value = btn.dataset.val;
+                valResolution.textContent = `${formatBigNumber(parseFloat(btn.dataset.val))} Pixel`;
+                updateEffectiveComboDisplay();
+                if (currentImage) generate3DBlock();
+            });
+        });
+
+        // Qualitäts-Auswahl Buttons
+        document.querySelectorAll('.qual-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.qual-btn').forEach(b => {
+                    b.className = 'qual-btn py-1.5 px-2 rounded-md text-xs font-mono text-zinc-300 bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700/70 cursor-pointer' + (b.dataset.val === '1000000000' ? ' col-span-3' : '');
+                });
+                btn.className = 'qual-btn py-1.5 px-2 rounded-md text-xs font-mono bg-amber-500 text-zinc-950 font-semibold shadow-2xs cursor-pointer' + (btn.dataset.val === '1000000000' ? ' col-span-3' : '');
+                qualitySelect.value = btn.dataset.val;
+                valQuality.textContent = `${formatBigNumber(parseFloat(btn.dataset.val))}%`;
+                updateEffectiveComboDisplay();
+                if (currentImage) generate3DBlock();
+            });
+        });
+
+        // 3. Schliff Buttons
+        document.querySelectorAll('.bevel-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.bevel-btn').forEach(b => {
+                    b.className = 'bevel-btn py-1.5 px-2 rounded-md text-xs font-medium bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700 cursor-pointer';
+                });
+                btn.className = 'bevel-btn py-1.5 px-2 rounded-md text-xs font-semibold bg-amber-500 text-zinc-950 shadow-2xs cursor-pointer';
+                bevelProfileSelect.value = btn.dataset.bevel;
+                if (currentImage) generate3DBlock();
+            });
+        });
+
+        // Regler-Events
+        thresholdSlider.addEventListener('input', () => { valThreshold.textContent = thresholdSlider.value; });
+        thresholdSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        sharpenSlider.addEventListener('input', () => { valSharpen.textContent = `${sharpenSlider.value}%`; });
+        sharpenSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        smoothSlider.addEventListener('input', () => { valSmooth.textContent = `${parseFloat(smoothSlider.value).toFixed(1)} px`; });
+        smoothSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        contrastSlider.addEventListener('input', () => { valContrast.textContent = `${contrastSlider.value}%`; });
+        contrastSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        vibranceSlider.addEventListener('input', () => { valVibrance.textContent = `${vibranceSlider.value}%`; });
+        vibranceSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        invertCheckbox.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+        cleanBgCheckbox.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        inputWidth.addEventListener('change', () => {
+            syncHeightFromImage();
+            if (currentImage) generate3DBlock();
+        });
+        inputHeight.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+        inputBaseHeight.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+        inputDepth.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+        reliefDepthSlider.addEventListener('change', () => { if (currentImage) generate3DBlock(); });
+
+        function updateBrickColor(hex) {
+            currentBrickColor = hex;
+            brickColorPicker.value = hex;
+            valBrickColor.textContent = hex.toUpperCase();
+            colorSwatches.forEach(s => {
+                if (s.dataset.color.toLowerCase() === hex.toLowerCase()) {
+                    s.classList.add('border-2', 'border-white', 'scale-110');
+                } else {
+                    s.classList.remove('border-2', 'border-white', 'scale-110');
+                }
+            });
+            if (currentImage) generate3DBlock();
+        }
+
+        colorSwatches.forEach(swatch => {
+            swatch.addEventListener('click', () => updateBrickColor(swatch.dataset.color));
+        });
+        brickColorPicker.addEventListener('input', (e) => updateBrickColor(e.target.value));
+
+        // ==========================================
+        // 7. SLICER-EXPORT (.STL, .3MF, .OBJ, .PLY)
+        // ==========================================
+        function buildLosslessSlicerGeometry() {
+            // Sauberes, gleichmäßiges Standard-Grid (480 Segmente für gestochen scharfe Kanten in jedem Slicer)
+            const { cols, rows, blockW, blockH } = getTargetGridDimensions(480);
+            const baseZ = Math.max(1.5, parseFloat(inputBaseHeight.value) || 6);
+            const reliefDepth = Math.max(0.2, parseFloat(inputDepth.value) || 2.2);
+            const cornerRadius = parseFloat(cornerRadiusSlider.value) || 0;
+            const geo = buildSolidGridGeometry(cols, rows, blockW, blockH, baseZ, reliefDepth, cornerRadius);
+
+            // Exakt auf Z = 0.000 ausrichten & saubere Dreiecks-Normalen für alle Slicer garantieren
+            const pos = geo.attributes.position.array;
+            const norm = geo.attributes.normal.array;
+            for (let t = 0; t < pos.length; t += 9) {
+                const ax = pos[t], ay = pos[t + 1], az = Math.max(0, pos[t + 2]);
+                const bx = pos[t + 3], by = pos[t + 4], bz = Math.max(0, pos[t + 5]);
+                const cx = pos[t + 6], cy = pos[t + 7], cz = Math.max(0, pos[t + 8]);
+                pos[t + 2] = az; pos[t + 5] = bz; pos[t + 8] = cz;
+
+                const ux = bx - ax, uy = by - ay, uz = bz - az;
+                const vx = cx - ax, vy = cy - ay, vz = cz - az;
+                let nx = uy * vz - uz * vy;
+                let ny = uz * vx - ux * vz;
+                let nz = ux * vy - uy * vx;
+                const len = Math.hypot(nx, ny, nz) || 1;
+                nx /= len; ny /= len; nz /= len;
+
+                norm[t] = nx; norm[t + 1] = ny; norm[t + 2] = nz;
+                norm[t + 3] = nx; norm[t + 4] = ny; norm[t + 5] = nz;
+                norm[t + 6] = nx; norm[t + 7] = ny; norm[t + 8] = nz;
+            }
+            return geo;
+        }
+
+        function exportColoredOBJ(geometry) {
+            const pos = geometry.attributes.position.array;
+            const col = geometry.attributes.color.array;
+            const norm = geometry.attributes.normal.array;
+            const triCount = pos.length / 9;
+
+            const lines = ['# MeshCraft AI Colored OBJ - Universal Slicer Ready (Bambu, Orca, Prusa, Anycubic)'];
+            for (let i = 0; i < pos.length; i += 3) {
+                lines.push(`v ${pos[i].toFixed(4)} ${pos[i + 1].toFixed(4)} ${pos[i + 2].toFixed(4)} ${col[i].toFixed(4)} ${col[i + 1].toFixed(4)} ${col[i + 2].toFixed(4)}`);
+            }
+            for (let t = 0; t < triCount; t++) {
+                const nOff = t * 9;
+                lines.push(`vn ${norm[nOff].toFixed(4)} ${norm[nOff + 1].toFixed(4)} ${norm[nOff + 2].toFixed(4)}`);
+            }
+            for (let t = 0; t < triCount; t++) {
+                const v1 = t * 3 + 1;
+                const vn = t + 1;
+                lines.push(`f ${v1}//${vn} ${v1 + 1}//${vn} ${v1 + 2}//${vn}`);
+            }
+            return new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+        }
+
+        function exportColoredPLY(geometry) {
+            const pos = geometry.attributes.position.array;
+            const col = geometry.attributes.color.array;
+            const vertCount = pos.length / 3;
+            const triCount = vertCount / 3;
+
+            const header = [
+                'ply',
+                'format ascii 1.0',
+                'comment MeshCraft AI Colored PLY - Universal Slicer Ready',
+                `element vertex ${vertCount}`,
+                'property float x',
+                'property float y',
+                'property float z',
+                'property uchar red',
+                'property uchar green',
+                'property uchar blue',
+                `element face ${triCount}`,
+                'property list uchar int vertex_indices',
+                'end_header'
+            ];
+
+            const body = new Array(vertCount + triCount);
+            for (let v = 0; v < vertCount; v++) {
+                const off = v * 3;
+                const r = Math.min(255, Math.max(0, Math.round(col[off] * 255)));
+                const g = Math.min(255, Math.max(0, Math.round(col[off + 1] * 255)));
+                const b = Math.min(255, Math.max(0, Math.round(col[off + 2] * 255)));
+                body[v] = `${pos[off].toFixed(4)} ${pos[off + 1].toFixed(4)} ${pos[off + 2].toFixed(4)} ${r} ${g} ${b}`;
+            }
+            for (let t = 0; t < triCount; t++) {
+                const v0 = t * 3;
+                body[vertCount + t] = `3 ${v0} ${v0 + 1} ${v0 + 2}`;
+            }
+            return new Blob([header.join('\n') + '\n' + body.join('\n')], { type: 'application/octet-stream' });
+        }
+
+        function mapRoundedRect(u, v, halfW, halfH, radius) {
+            let px = (u - 0.5) * 2 * halfW;
+            let py = (0.5 - v) * 2 * halfH;
+            const r = Math.min(radius, halfW * 0.92, halfH * 0.92);
+            if (r > 0.01) {
+                const ix = halfW - r;
+                const iy = halfH - r;
+                const ax = Math.abs(px);
+                const ay = Math.abs(py);
+                if (ax > ix && ay > iy) {
+                    const dx = ax - ix;
+                    const dy = ay - iy;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 0.0001) {
+                        const scale = Math.min(1, r / dist);
+                        const sx = Math.sign(px) || 1;
+                        const sy = Math.sign(py) || 1;
+                        px = sx * (ix + dx * scale);
+                        py = sy * (iy + dy * scale);
+                    }
+                }
+            }
+            return [px, py];
+        }
+
+        function computeHeightAndColorGrid(cols, rows, blockW, blockH, baseZ, reliefDepth, cornerRadius) {
+            const pCanvas = document.getElementById('process-canvas');
+            pCanvas.width = cols;
+            pCanvas.height = rows;
+            const ctx = pCanvas.getContext('2d', { willReadFrequently: true });
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cols, rows);
+
+            const frameStyle = frameStyleSelect.value;
+            const padRatio = frameStyle === 'none' ? 0.04 : 0.085;
+            const drawX = cols * padRatio;
+            const drawY = rows * padRatio;
+            const drawW = cols * (1 - padRatio * 2);
+            const drawH = rows * (1 - padRatio * 2);
+
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(currentImage, drawX, drawY, drawW, drawH);
+
+            const imgData = ctx.getImageData(0, 0, cols, rows).data;
+            const total = cols * rows;
+            const contrast = parseInt(contrastSlider.value, 10) / 100;
+            const bwBias = colorMode === 'bw' ? (parseInt(bwBiasSlider.value, 10) / 100) : 0;
+            const bwLumGrid = colorMode === 'bw' ? buildDetailEnhancedLuminance(imgData, cols, rows, contrast, bwBias) : null;
+
+            const threshold = parseInt(thresholdSlider.value, 10) / 255;
+            const vibrance = parseInt(vibranceSlider.value, 10) / 100;
+            const sharpen = parseInt(sharpenSlider.value, 10) / 100;
+            const smoothPx = parseFloat(smoothSlider.value);
+            const invert = invertCheckbox.checked;
+            const cleanBg = cleanBgCheckbox.checked;
+            const bevel = bevelProfileSelect.value;
+
+            const rawHeight = new Float32Array(total);
+            const rgbGrid = new Uint8Array(total * 3);
+            const isMotifGrid = new Uint8Array(total);
+
+            // Hintergrundfarbe aus den 4 Ecken bestimmen
+            const cornerIdx = [0, (cols - 1) * 4, ((rows - 1) * cols) * 4, (total - 1) * 4];
+            let bgR = 0, bgG = 0, bgB = 0;
+            for (const ci of cornerIdx) {
+                bgR += imgData[ci];
+                bgG += imgData[ci + 1];
+                bgB += imgData[ci + 2];
+            }
+            bgR /= 4; bgG /= 4; bgB /= 4;
+
+            for (let i = 0; i < total; i++) {
+                const idx = i * 4;
+                let r = imgData[idx];
+                let g = imgData[idx + 1];
+                let b = imgData[idx + 2];
+
+                if (colorMode === 'bw') {
+                    // Exakt 2, 3 oder 5 reine Schwarz-Weiß-Graustufen mit Detail- & Konturerhaltung!
+                    const qGray = quantizeGrayscaleValue(bwLumGrid[i], bwLevelsCount);
+                    rgbGrid[i * 3] = qGray;
+                    rgbGrid[i * 3 + 1] = qGray;
+                    rgbGrid[i * 3 + 2] = qGray;
+
+                    const normGray = qGray / 255;
+                    let val = invert ? normGray : (1 - normGray);
+                    if (val > 0.05) isMotifGrid[i] = 1;
+                    if (cleanBg && val < 0.04) val = 0;
+                    rawHeight[i] = val;
+                    continue;
+                }
+
+                // Luminanz berechnen (mit sauberem Kontrast für bessere Detailzeichnung)
+                let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                lum = (lum - 0.5) * contrast + 0.5;
+                lum = Math.max(0, Math.min(1, lum));
+
+                if (colorMode === 'bw') {
+                    // Exakt 2, 3 oder 5 reine Schwarz-Weiß-Graustufen (kein einziges Extra-Filament!)
+                    const qGray = quantizeGrayscaleValue(lum, bwLevelsCount);
+                    rgbGrid[i * 3] = qGray;
+                    rgbGrid[i * 3 + 1] = qGray;
+                    rgbGrid[i * 3 + 2] = qGray;
+
+                    const normGray = qGray / 255;
+                    let val = invert ? normGray : (1 - normGray);
+                    if (val > 0.05) isMotifGrid[i] = 1;
+                    if (cleanBg && val < 0.04) val = 0;
+                    rawHeight[i] = val;
+                    continue;
+                }
+
+                // Sättigung / Farb-Kraft anheben
+                const avg = (r + g + b) / 3;
+                const sr = Math.min(255, Math.max(0, avg + (r - avg) * vibrance));
+                const sg = Math.min(255, Math.max(0, avg + (g - avg) * vibrance));
+                const sb = Math.min(255, Math.max(0, avg + (b - avg) * vibrance));
+                rgbGrid[i * 3] = sr;
+                rgbGrid[i * 3 + 1] = sg;
+                rgbGrid[i * 3 + 2] = sb;
+
+                let val = invert ? lum : (1 - lum);
+
+                if (colorMode === 'multi') {
+                    const colorDist = Math.hypot(r - bgR, g - bgG, b - bgB) / 441.67;
+                    const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+                    const colorSignal = Math.min(1, colorDist * 1.45 + sat * 0.45);
+                    if (colorSignal > 0.14) {
+                        val = Math.max(val, colorSignal);
+                        isMotifGrid[i] = 1;
+                    }
+                }
+
+                if (!isPhotoMode) {
+                    const edgeWidth = 0.065;
+                    const t0 = Math.max(0.02, threshold - edgeWidth);
+                    const t1 = Math.min(0.98, threshold + edgeWidth);
+                    let s = (val - t0) / (t1 - t0);
+                    s = Math.max(0, Math.min(1, s));
+                    val = s * s * (3 - 2 * s);
+                    if (val > 0.25) isMotifGrid[i] = 1;
+                } else {
+                    if (val > 0.06) isMotifGrid[i] = 1;
+                }
+
+                if (cleanBg && val < 0.045) val = 0;
+                if (!isPhotoMode && val > 0.955) val = 1;
+
+                rawHeight[i] = val;
+            }
+
+            // Glättung (Anti-Aliasing gegen Pixel-Zacken; im 2-5 Farben Modus scharfe Farbkanten bewahren)
+            let smoothed = rawHeight;
+            if (smoothPx > 0.1 && colorMode !== 'bw') {
+                const passes = Math.min(3, Math.ceil(smoothPx));
+                let src = rawHeight;
+                for (let p = 0; p < passes; p++) {
+                    const dst = new Float32Array(total);
+                    for (let y = 0; y < rows; y++) {
+                        for (let x = 0; x < cols; x++) {
+                            let sum = 0, wSum = 0;
+                            for (let dy = -1; dy <= 1; dy++) {
+                                const ny = y + dy;
+                                if (ny < 0 || ny >= rows) continue;
+                                for (let dx = -1; dx <= 1; dx++) {
+                                    const nx = x + dx;
+                                    if (nx < 0 || nx >= cols) continue;
+                                    const w = (dx === 0 && dy === 0) ? 4 : (dx === 0 || dy === 0 ? 2 : 1);
+                                    sum += src[ny * cols + nx] * w;
+                                    wSum += w;
+                                }
+                            }
+                            dst[y * cols + x] = sum / wSum;
+                        }
+                    }
+                    src = dst;
+                }
+                smoothed = src;
+            }
+
+            // Nachschärfen (mit Rauschunterdrückung auf flachen Flächen)
+            const finalHeight = new Float32Array(total);
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    const i = y * cols + x;
+                    let v = smoothed[i];
+
+                    if (sharpen > 0 && colorMode !== 'bw' && x > 0 && x < cols - 1 && y > 0 && y < rows - 1) {
+                        const neighbors = (smoothed[i - 1] + smoothed[i + 1] + smoothed[i - cols] + smoothed[i + cols]) * 0.25;
+                        const diff = v - neighbors;
+                        if (Math.abs(diff) > 0.03) {
+                            v = Math.max(0, Math.min(1, v + diff * sharpen * 1.4));
+                        }
+                    }
+
+                    // Snap-to-Flat gegen JPEG-Rauschen
+                    if (cleanBg && v < 0.04) v = 0;
+                    if (!isPhotoMode && colorMode !== 'bw' && v > 0.96) v = 1;
+
+                    // Schliff-Profil
+                    if (bevel === 'vcarve') {
+                        v = Math.pow(v, 1.45);
+                    } else if (bevel === 'dome') {
+                        v = Math.sin(v * Math.PI * 0.5);
+                    }
+
+                    // Dekorativer 3D-Rahmen
+                    const nx = Math.abs((x / (cols - 1)) - 0.5) * 2;
+                    const ny = Math.abs((y / (rows - 1)) - 0.5) * 2;
+                    const edgeDist = 1 - Math.max(nx, ny);
+                    let frameVal = 0;
+
+                    if (frameStyle === 'classic') {
+                        if (edgeDist > 0.015 && edgeDist < 0.045) frameVal = 0.85;
+                    } else if (frameStyle === 'double') {
+                        if ((edgeDist > 0.012 && edgeDist < 0.028) || (edgeDist > 0.042 && edgeDist < 0.056)) frameVal = 0.85;
+                    } else if (frameStyle === 'bevel') {
+                        if (edgeDist < 0.05) frameVal = Math.sin((edgeDist / 0.05) * Math.PI) * 0.9;
+                    } else if (frameStyle === 'plaque') {
+                        if (edgeDist > 0.015 && edgeDist < 0.038) frameVal = 0.8;
+                        const cx = (nx - 0.88), cy = (ny - 0.88);
+                        if (Math.hypot(cx, cy) < 0.035) frameVal = 1.0;
+                    } else if (frameStyle === 'cyber') {
+                        if (edgeDist > 0.015 && edgeDist < 0.035 && (nx > 0.65 || ny > 0.65)) frameVal = 0.9;
+                    } else if (frameStyle === 'wave') {
+                        const wave = Math.sin((x + y) * 0.35) * 0.008;
+                        if (Math.abs(edgeDist - 0.035 + wave) < 0.012) frameVal = 0.85;
+                    } else if (frameStyle === 'rope') {
+                        if (edgeDist > 0.015 && edgeDist < 0.045) {
+                            frameVal = 0.55 + 0.35 * Math.sin((x - y) * 0.6);
+                        }
+                    } else if (frameStyle === 'pixel') {
+                        if (edgeDist > 0.015 && edgeDist < 0.045 && ((Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0)) {
+                            frameVal = 0.85;
+                        }
+                    } else if (frameStyle === 'triple') {
+                        if ((edgeDist > 0.01 && edgeDist < 0.02) || (edgeDist > 0.03 && edgeDist < 0.04) || (edgeDist > 0.05 && edgeDist < 0.06)) {
+                            frameVal = 0.9;
+                        }
+                    }
+
+                    if (frameVal > 0) {
+                        v = Math.max(v, frameVal);
+                    }
+
+                    finalHeight[i] = v;
+                }
+            }
+
+            return { finalHeight, rgbGrid, isMotifGrid };
+        }
+
+        function buildSolidGridGeometry(cols, rows, blockW, blockH, baseZ, reliefDepth, cornerRadius) {
+            const { finalHeight, rgbGrid, isMotifGrid } = computeHeightAndColorGrid(cols, rows, blockW, blockH, baseZ, reliefDepth, cornerRadius);
+            const halfW = blockW / 2;
+            const halfH = blockH / 2;
+            const effectiveDepth = Math.min(reliefDepth, isEngraveMode ? baseZ - 0.6 : reliefDepth);
+
+            const isAnyMultiColor = (colorMode === 'multi' || colorMode === 'bw');
+            const baseColorObj = new THREE.Color(colorMode === 'bw' ? '#ffffff' : (colorMode === 'multi' ? '#f8fafc' : currentBrickColor));
+
+            const topCount = cols * rows;
+            const totalVerts = topCount * 2;
+            const positions = new Float32Array(totalVerts * 3);
+            const colors = new Float32Array(totalVerts * 3);
+
+            for (let y = 0; y < rows; y++) {
+                const v = y / (rows - 1);
+                for (let x = 0; x < cols; x++) {
+                    const u = x / (cols - 1);
+                    const i = y * cols + x;
+                    const [px, py] = mapRoundedRect(u, v, halfW, halfH, cornerRadius);
+                    const hVal = finalHeight[i];
+                    const pz = isEngraveMode ? (baseZ - hVal * effectiveDepth) : (baseZ + hVal * effectiveDepth);
+
+                    // Top Vertex
+                    const tOff = i * 3;
+                    positions[tOff] = px;
+                    positions[tOff + 1] = py;
+                    positions[tOff + 2] = pz;
+
+                    // Bottom Vertex
+                    const bOff = (topCount + i) * 3;
+                    positions[bOff] = px;
+                    positions[bOff + 1] = py;
+                    positions[bOff + 2] = 0;
+
+                    let cr = baseColorObj.r;
+                    let cg = baseColorObj.g;
+                    let cb = baseColorObj.b;
+
+                    if (isAnyMultiColor && (isMotifGrid[i] || hVal > 0.05)) {
+                        const tmpCol = new THREE.Color(
+                            rgbGrid[i * 3] / 255,
+                            rgbGrid[i * 3 + 1] / 255,
+                            rgbGrid[i * 3 + 2] / 255
+                        );
+                        cr = tmpCol.r;
+                        cg = tmpCol.g;
+                        cb = tmpCol.b;
+                    } else if (!isAnyMultiColor) {
+                        // Dezente Tiefen-Schattierung im 1-Farben-Modus für gestochen scharfe Plastizität
+                        const depthShade = isEngraveMode ? (1 - hVal * 0.24) : (0.86 + hVal * 0.18);
+                        cr = Math.min(1, baseColorObj.r * depthShade);
+                        cg = Math.min(1, baseColorObj.g * depthShade);
+                        cb = Math.min(1, baseColorObj.b * depthShade);
+                    }
+
+                    colors[tOff] = cr;
+                    colors[tOff + 1] = cg;
+                    colors[tOff + 2] = cb;
+
+                    colors[bOff] = baseColorObj.r;
+                    colors[bOff + 1] = baseColorObj.g;
+                    colors[bOff + 2] = baseColorObj.b;
+                }
+            }
+
+            const cellTris = (cols - 1) * (rows - 1) * 4;
+            const wallTris = ((cols - 1) * 2 + (rows - 1) * 2) * 2;
+            const indices = new Uint32Array((cellTris + wallTris) * 3);
+            let ptr = 0;
+
+            // Ober- & Unterseite
+            for (let y = 0; y < rows - 1; y++) {
+                for (let x = 0; x < cols - 1; x++) {
+                    const a = y * cols + x;
+                    const b = a + 1;
+                    const c = (y + 1) * cols + x;
+                    const d = c + 1;
+
+                    // Oberseite (+Z)
+                    indices[ptr++] = a; indices[ptr++] = c; indices[ptr++] = b;
+                    indices[ptr++] = b; indices[ptr++] = c; indices[ptr++] = d;
+
+                    // Unterseite (-Z)
+                    const ba = topCount + a;
+                    const bb = topCount + b;
+                    const bc = topCount + c;
+                    const bd = topCount + d;
+                    indices[ptr++] = ba; indices[ptr++] = bb; indices[ptr++] = bc;
+                    indices[ptr++] = bb; indices[ptr++] = bd; indices[ptr++] = bc;
+                }
+            }
+
+            // 4 Seitenwände
+            for (let x = 0; x < cols - 1; x++) {
+                // Oben (y = 0, +Y)
+                const t0 = x, t1 = x + 1;
+                const b0 = topCount + t0, b1 = topCount + t1;
+                indices[ptr++] = t0; indices[ptr++] = t1; indices[ptr++] = b0;
+                indices[ptr++] = t1; indices[ptr++] = b1; indices[ptr++] = b0;
+
+                // Unten (y = rows - 1, -Y)
+                const rowOff = (rows - 1) * cols;
+                const bt0 = rowOff + x, bt1 = rowOff + x + 1;
+                const bb0 = topCount + bt0, bb1 = topCount + bt1;
+                indices[ptr++] = bt0; indices[ptr++] = bb0; indices[ptr++] = bt1;
+                indices[ptr++] = bt1; indices[ptr++] = bb0; indices[ptr++] = bb1;
+            }
+
+            for (let y = 0; y < rows - 1; y++) {
+                // Links (x = 0, -X)
+                const lt0 = y * cols, lt1 = (y + 1) * cols;
+                const lb0 = topCount + lt0, lb1 = topCount + lt1;
+                indices[ptr++] = lt0; indices[ptr++] = lb0; indices[ptr++] = lt1;
+                indices[ptr++] = lt1; indices[ptr++] = lb0; indices[ptr++] = lb1;
+
+                // Rechts (x = cols - 1, +X)
+                const rt0 = y * cols + (cols - 1), rt1 = (y + 1) * cols + (cols - 1);
+                const rb0 = topCount + rt0, rb1 = topCount + rt1;
+                indices[ptr++] = rt0; indices[ptr++] = rt1; indices[ptr++] = rb0;
+                indices[ptr++] = rt1; indices[ptr++] = rb1; indices[ptr++] = rb0;
+            }
+
+            const indexedGeo = new THREE.BufferGeometry();
+            indexedGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            indexedGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            indexedGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+            const flatGeo = indexedGeo.toNonIndexed();
+            indexedGeo.dispose();
+            flatGeo.computeVertexNormals();
+            return flatGeo;
+        }
+
+        function getTargetGridDimensions(maxSegLimit) {
+            const blockW = Math.max(15, parseFloat(inputWidth.value) || 100);
+            const blockH = Math.max(15, parseFloat(inputHeight.value) || 60);
+            const aspect = blockW / blockH;
+
+            const basePx = parseFloat(resolutionSelect.value) || 320;
+            const baseQual = parseFloat(qualitySelect.value) || 80;
+            const boost = Math.max(1, Math.min(100000, parseInt(comboBoostInput.value, 10) || 1));
+
+            const powerScore = Math.log10(Math.max(10, basePx * (baseQual / 80) * boost));
+            const minSeg = 70;
+            const targetMaxSeg = Math.round(Math.min(maxSegLimit, Math.max(minSeg, minSeg + (powerScore - 1.5) * 78)));
+
+            let cols, rows;
+            if (aspect >= 1) {
+                cols = targetMaxSeg;
+                rows = Math.max(36, Math.round(targetMaxSeg / aspect));
+            } else {
+                rows = targetMaxSeg;
+                cols = Math.max(36, Math.round(targetMaxSeg * aspect));
+            }
+            return { cols, rows, blockW, blockH };
+        }
+
+        function generate3DBlock() {
+            if (!currentImage) {
+                showToast('Bitte lade zuerst ein Bild hoch oder nutze eine Demo.', 'info');
+                return;
+            }
+
+            loadingOverlay.classList.remove('hidden');
+
+            setTimeout(() => {
+                try {
+                    const { cols, rows, blockW, blockH } = getTargetGridDimensions(720);
+                    const baseZ = Math.max(1.5, parseFloat(inputBaseHeight.value) || 6);
+                    const reliefDepth = Math.max(0.2, parseFloat(inputDepth.value) || 2.2);
+                    const cornerRadius = parseFloat(cornerRadiusSlider.value) || 0;
+
+                    if (currentMesh) {
+                        scene.remove(currentMesh);
+                        if (currentGeometry) currentGeometry.dispose();
+                    }
+
+                    currentGeometry = buildSolidGridGeometry(cols, rows, blockW, blockH, baseZ, reliefDepth, cornerRadius);
+
+                    const material = new THREE.MeshStandardMaterial({
+                        vertexColors: true,
+                        roughness: 0.34,
+                        metalness: 0.06,
+                        flatShading: true
+                    });
+
+                    currentMesh = new THREE.Mesh(currentGeometry, material);
+                    scene.add(currentMesh);
+
+                    const triCount = currentGeometry.attributes.position.count / 3;
+                    const totalZ = isEngraveMode ? baseZ : (baseZ + reliefDepth);
+                    meshStats.textContent = `${cols}×${rows} Grid • ${triCount.toLocaleString('de-DE')} Dreiecke`;
+                    dimensionsBadge.textContent = `${blockW} × ${blockH} × ${totalZ.toFixed(1)} mm`;
+                    btnDownload.disabled = false;
+                } catch (err) {
+                    console.error(err);
+                    showToast('Fehler beim Generieren des 3D-Blocks.', 'error');
+                } finally {
+                    loadingOverlay.classList.add('hidden');
+                }
+            }, 30);
+        }
+
+        btnGenerate.addEventListener('click', generate3DBlock);
+
+        // ==========================================
+        // 8. BINARY STL & MULTI-COLOR 3MF GENERATOR
+        // ==========================================
+        function exportBinarySTL(geometry) {
+            const pos = geometry.attributes.position.array;
+            const norm = geometry.attributes.normal.array;
+            const triCount = pos.length / 9;
+            const buffer = new ArrayBuffer(84 + triCount * 50);
+            const view = new DataView(buffer);
+
+            const header = 'MeshCraft AI Binary STL - Creator Lenny';
+            for (let i = 0; i < header.length; i++) {
+                view.setUint8(i, header.charCodeAt(i));
+            }
+            view.setUint32(80, triCount, true);
+
+            let offset = 84;
+            for (let t = 0; t < triCount; t++) {
+                const pOff = t * 9;
+                view.setFloat32(offset, norm[pOff], true);
+                view.setFloat32(offset + 4, norm[pOff + 1], true);
+                view.setFloat32(offset + 8, norm[pOff + 2], true);
+
+                for (let v = 0; v < 3; v++) {
+                    const vOff = pOff + v * 3;
+                    const dOff = offset + 12 + v * 12;
+                    view.setFloat32(dOff, pos[vOff], true);
+                    view.setFloat32(dOff + 4, pos[vOff + 1], true);
+                    view.setFloat32(dOff + 8, pos[vOff + 2], true);
+                }
+                view.setUint16(offset + 48, 0, true);
+                offset += 50;
+            }
+            return buffer;
+        }
+
+        const crc32Table = (() => {
+            const table = new Uint32Array(256);
+            for (let i = 0; i < 256; i++) {
+                let c = i;
+                for (let k = 0; k < 8; k++) {
+                    c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                }
+                table[i] = c >>> 0;
+            }
+            return table;
+        })();
+
+        function crc32(bytes) {
+            let crc = 0xFFFFFFFF;
+            for (let i = 0; i < bytes.length; i++) {
+                crc = crc32Table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+            }
+            return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+
+        function createZipBlob(files) {
+            const encoder = new TextEncoder();
+            const localChunks = [];
+            const centralChunks = [];
+            let offset = 0;
+
+            for (const file of files) {
+                const nameBytes = encoder.encode(file.name);
+                const dataBytes = typeof file.content === 'string' ? encoder.encode(file.content) : file.content;
+                const checksum = crc32(dataBytes);
+
+                const localHeader = new ArrayBuffer(30 + nameBytes.length);
+                const lv = new DataView(localHeader);
+                lv.setUint32(0, 0x04034b50, true);
+                lv.setUint16(4, 20, true);
+                lv.setUint16(6, 0, true);
+                lv.setUint16(8, 0, true);
+                lv.setUint16(10, 0, true);
+                lv.setUint16(12, 0, true);
+                lv.setUint32(14, checksum, true);
+                lv.setUint32(18, dataBytes.length, true);
+                lv.setUint32(22, dataBytes.length, true);
+                lv.setUint16(26, nameBytes.length, true);
+                lv.setUint16(28, 0, true);
+                new Uint8Array(localHeader, 30).set(nameBytes);
+
+                localChunks.push(new Uint8Array(localHeader), dataBytes);
+
+                const centralHeader = new ArrayBuffer(46 + nameBytes.length);
+                const cv = new DataView(centralHeader);
+                cv.setUint32(0, 0x02014b50, true);
+                cv.setUint16(4, 20, true);
+                cv.setUint16(6, 20, true);
+                cv.setUint16(8, 0, true);
+                cv.setUint16(10, 0, true);
+                cv.setUint16(12, 0, true);
+                cv.setUint16(14, 0, true);
+                cv.setUint32(16, checksum, true);
+                cv.setUint32(20, dataBytes.length, true);
+                cv.setUint32(24, dataBytes.length, true);
+                cv.setUint16(28, nameBytes.length, true);
+                cv.setUint16(30, 0, true);
+                cv.setUint16(32, 0, true);
+                cv.setUint16(34, 0, true);
+                cv.setUint16(36, 0, true);
+                cv.setUint32(38, 0, true);
+                cv.setUint32(42, offset, true);
+                new Uint8Array(centralHeader, 46).set(nameBytes);
+
+                centralChunks.push(new Uint8Array(centralHeader));
+                offset += localHeader.byteLength + dataBytes.length;
+            }
+
+            let centralSize = 0;
+            for (const c of centralChunks) centralSize += c.length;
+
+            const eocd = new ArrayBuffer(22);
+            const ev = new DataView(eocd);
+            ev.setUint32(0, 0x06054b50, true);
+            ev.setUint16(4, 0, true);
+            ev.setUint16(6, 0, true);
+            ev.setUint16(8, files.length, true);
+            ev.setUint16(10, files.length, true);
+            ev.setUint32(12, centralSize, true);
+            ev.setUint32(16, offset, true);
+            ev.setUint16(20, 0, true);
+
+            return new Blob([...localChunks, ...centralChunks, new Uint8Array(eocd)], {
+                type: 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml'
+            });
+        }
+
+        function exportColored3MF(geometry) {
+            const pos = geometry.attributes.position.array;
+            const col = geometry.attributes.color.array;
+            const triCount = pos.length / 9;
+
+            // 1. Farben auf saubere, druckbare Filament-Gruppen (max. 10 Hauptfarben) bündeln,
+            // damit Bambu Studio, OrcaSlicer, Anycubic Slicer & PrusaSlicer jedes Teil sofort 1:1 farbig darstellen!
+            const rawPalette = [];
+            const triColorKeys = new Array(triCount);
+
+            for (let t = 0; t < triCount; t++) {
+                const pOff = t * 9;
+                // Durchschnittsfarbe des Dreiecks bestimmen
+                const r = (col[pOff] + col[pOff + 3] + col[pOff + 6]) / 3;
+                const g = (col[pOff + 1] + col[pOff + 4] + col[pOff + 7]) / 3;
+                const b = (col[pOff + 2] + col[pOff + 5] + col[pOff + 8]) / 3;
+
+                let hex;
+                if (colorMode === 'bw') {
+                    const allowed = BW_PALETTES[bwLevelsCount] || BW_PALETTES[3];
+                    const lum255 = (0.299 * r + 0.587 * g + 0.114 * b) * 255;
+                    let best = allowed[0];
+                    let minDiff = Math.abs(lum255 - best);
+                    for (let i = 1; i < allowed.length; i++) {
+                        const d = Math.abs(lum255 - allowed[i]);
+                        if (d < minDiff) {
+                            minDiff = d;
+                            best = allowed[i];
+                        }
+                    }
+                    hex = `#${best.toString(16).padStart(2, '0').repeat(3)}`.toUpperCase();
+                } else {
+                    // Grobe Quantisierung (Stufe 48) für klare, satte Filament-Cluster ohne Hunderte Mini-Farben
+                    const qr = Math.min(255, Math.round((r * 255) / 48) * 48);
+                    const qg = Math.min(255, Math.round((g * 255) / 48) * 48);
+                    const qb = Math.min(255, Math.round((b * 255) / 48) * 48);
+                    hex = `#${qr.toString(16).padStart(2, '0')}${qg.toString(16).padStart(2, '0')}${qb.toString(16).padStart(2, '0')}`.toUpperCase();
+                }
+                triColorKeys[t] = hex;
+            }
+
+            // Häufigste Farben zählen und auf maximal 12 Hauptfarben (bzw. 2/3/5 im BW-Modus) begrenzen
+            const freqMap = new Map();
+            for (const hex of triColorKeys) {
+                freqMap.set(hex, (freqMap.get(hex) || 0) + 1);
+            }
+            const maxSlots = colorMode === 'bw' ? bwLevelsCount : 12;
+            const sortedHexes = Array.from(freqMap.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, maxSlots)
+                .map(entry => entry[0]);
+
+            function hexToRgb(h) {
+                return [
+                    parseInt(h.slice(1, 3), 16),
+                    parseInt(h.slice(3, 5), 16),
+                    parseInt(h.slice(5, 7), 16)
+                ];
+            }
+            const slotRgbs = sortedHexes.map(hexToRgb);
+
+            // Jedes Dreieck dem nächstgelegenen Haupt-Filament-Slot zuordnen
+            const slotTriangles = sortedHexes.map(() => []);
+            for (let t = 0; t < triCount; t++) {
+                const hex = triColorKeys[t];
+                let slotIdx = sortedHexes.indexOf(hex);
+                if (slotIdx === -1) {
+                    const [tr, tg, tb] = hexToRgb(hex);
+                    let bestDist = Infinity;
+                    slotIdx = 0;
+                    for (let s = 0; s < slotRgbs.length; s++) {
+                        const [sr, sg, sb] = slotRgbs[s];
+                        const d = (tr - sr) ** 2 + (tg - sg) ** 2 + (tb - sb) ** 2;
+                        if (d < bestDist) {
+                            bestDist = d;
+                            slotIdx = s;
+                        }
+                    }
+                }
+                slotTriangles[slotIdx].push(t);
+            }
+
+            // Für jeden Farb-Slot ein eigenes sauberes Teil-Objekt mit eigenem <basematerials>-Index bauen,
+            // das in Bambu Studio, OrcaSlicer, Anycubic Slicer, PrusaSlicer & Cura 1:1 farbig erscheint!
+            const baseMaterialsXml = sortedHexes.map((hex, idx) =>
+                `<base name="Farbe_${idx + 1}_${hex.slice(1)}" displaycolor="${hex}"/>`
+            ).join('\n      ');
+
+            const partObjectsXml = [];
+            const componentRefsXml = [];
+            let nextObjId = 2;
+
+            for (let s = 0; s < sortedHexes.length; s++) {
+                const tris = slotTriangles[s];
+                if (tris.length === 0) continue;
+
+                const vertMap = new Map();
+                const vertices = [];
+                const triangles = [];
+
+                function getLocalVert(x, y, z) {
+                    const key = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+                    let idx = vertMap.get(key);
+                    if (idx === undefined) {
+                        idx = vertices.length;
+                        vertMap.set(key, idx);
+                        vertices.push(`<vertex x="${x.toFixed(4)}" y="${y.toFixed(4)}" z="${z.toFixed(4)}"/>`);
+                    }
+                    return idx;
+                }
+
+                for (const t of tris) {
+                    const pOff = t * 9;
+                    const v1 = getLocalVert(pos[pOff], pos[pOff + 1], pos[pOff + 2]);
+                    const v2 = getLocalVert(pos[pOff + 3], pos[pOff + 4], pos[pOff + 5]);
+                    const v3 = getLocalVert(pos[pOff + 6], pos[pOff + 7], pos[pOff + 8]);
+                    triangles.push(`<triangle v1="${v1}" v2="${v2}" v3="${v3}" pid="1" p1="${s}" p2="${s}" p3="${s}"/>`);
+                }
+
+                const objId = nextObjId++;
+                const partName = `MeshCraft_Teil_${s + 1}_${sortedHexes[s].slice(1)}`;
+                partObjectsXml.push(`    <object id="${objId}" name="${partName}" type="model" pid="1" pindex="${s}">
+      <mesh>
+        <vertices>
+          ${vertices.join('\n          ')}
+        </vertices>
+        <triangles>
+          ${triangles.join('\n          ')}
+        </triangles>
+      </mesh>
+    </object>`);
+                componentRefsXml.push(`        <component objectid="${objId}"/>`);
+            }
+
+            const assemblyId = nextObjId;
+            const modelXml = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <metadata name="Application">MeshCraft AI Studio</metadata>
+  <resources>
+    <basematerials id="1">
+      ${baseMaterialsXml}
+    </basematerials>
+${partObjectsXml.join('\n')}
+    <object id="${assemblyId}" name="MeshCraft_3D_Block" type="model">
+      <components>
+${componentRefsXml.join('\n')}
+      </components>
+    </object>
+  </resources>
+  <build>
+    <item objectid="${assemblyId}"/>
+  </build>
+</model>`;
+
+            const contentTypesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+</Types>`;
+
+            const relsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>`;
+
+            return createZipBlob([
+                { name: '[Content_Types].xml', content: contentTypesXml },
+                { name: '_rels/.rels', content: relsXml },
+                { name: '3D/3dmodel.model', content: modelXml }
+            ]);
+        }
+
+        btnDownload.addEventListener('click', () => {
+            if (!currentImage) {
+                showToast('Bitte generiere zuerst einen 3D-Block.', 'info');
+                return;
+            }
+
+            loadingOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                try {
+                    const slicerGeo = buildLosslessSlicerGeometry();
+                    const format = exportFormatSelect.value;
+                    let blob, filename;
+
+                    if (format === '3mf') {
+                        blob = exportColored3MF(slicerGeo);
+                        filename = 'MeshCraft_3D_Block_MultiColor.3mf';
+                    } else if (format === 'obj') {
+                        blob = exportColoredOBJ(slicerGeo);
+                        filename = 'MeshCraft_3D_Block_Color.obj';
+                    } else if (format === 'ply') {
+                        blob = exportColoredPLY(slicerGeo);
+                        filename = 'MeshCraft_3D_Block_Color.ply';
+                    } else {
+                        const stlBuffer = exportBinarySTL(slicerGeo);
+                        blob = new Blob([stlBuffer], { type: 'application/octet-stream' });
+                        filename = 'MeshCraft_3D_Block.stl';
+                    }
+
+                    slicerGeo.dispose();
+
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                    showToast(`${filename} erfolgreich heruntergeladen!`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Fehler beim Exportieren der Datei.', 'error');
+                } finally {
+                    loadingOverlay.classList.add('hidden');
+                }
+            }, 30);
+        });
+
+        // Initialisierung nach Seitenaufbau starten
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const btnStartApp = document.getElementById('btn-start-app');
+        const updateModal = document.getElementById('update-modal');
+        const btnCloseUpdate = document.getElementById('btn-close-update');
+
+        btnStartApp.addEventListener('click', () => {
+            welcomeScreen.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+            setTimeout(() => {
+                welcomeScreen.classList.add('hidden');
+                updateModal.classList.remove('hidden');
+                resizeRenderer();
+            }, 350);
+        });
+
+        btnCloseUpdate.addEventListener('click', () => {
+            updateModal.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                updateModal.classList.add('hidden');
+                resizeRenderer();
+            }, 250);
+        });
+
+        window.addEventListener('load', () => {
+            resizeRenderer();
+            animate();
+            btnDemo.click();
+        });
+    </script>
+</body>
+</html>
